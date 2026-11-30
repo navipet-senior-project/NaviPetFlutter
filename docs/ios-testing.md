@@ -35,11 +35,11 @@ run `flutter build ios --simulator`.
 ## Indoor AR
 
 The Runner has the iOS counterpart of Android's `IndoorArChannel`: the same
-`navipet/indoor_ar` channel and `launch` call, the same request JSON
-(`schemaVersion` 1 or 2, optional `arToken` and
-[floor evidence](indoor-ar-floor-evidence.md#what-is-sent); version 2 localization
-requests use `mode: localize` and omit door pose fields) and the same result JSON
-(`status`, `errorCode`). Host-built outcomes are `unavailable`, `BAD_REQUEST`,
+`navipet/indoor_ar` channel and `launch` call. The request JSON uses
+`schemaVersion` 1 or 2 and can include `arToken`. Version 2 localization
+requests use `mode: localize` and omit door pose fields. The bridge returns
+result JSON with `status` and optional `errorCode`. Host-built outcomes are
+`unavailable`, `BAD_REQUEST`,
 `BUSY` (a launch is already in flight) and `UNITY_EXITED`. It hands the request to `IndoorArHost` inside
 `UnityFramework` and returns the string Unity delivers.
 

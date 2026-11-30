@@ -3,12 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
-import '../data/floor_pressure.dart';
 import '../data/indoor_ar_contract.dart';
 import '../data/indoor_ar_launcher.dart';
 import '../data/indoor_ar_token_gateway.dart';
 import '../data/navigation_flow_controller.dart';
-import '../data/start_floor_anchor.dart';
 import '../screens/account_settings_screen.dart';
 import '../screens/change_email_screen.dart';
 import '../screens/checklist_screen.dart';
@@ -39,7 +37,6 @@ GoRouter createAppRouter(
   AppState appState, {
   String? initialLocation,
   IndoorArTokenGateway? indoorArTokenGateway,
-  PressureSource? floorPressureSource,
 }) => GoRouter(
   initialLocation:
       initialLocation ?? (appState.isAuthenticated ? '/map' : '/signin'),
@@ -166,19 +163,12 @@ GoRouter createAppRouter(
         final launcher = NativeIndoorArLauncher();
         return IndoorArLaunchScreen(
           launcher: launcher,
-          bootClock: launcher.bootClockSeconds,
           destinationId: state.uri.queryParameters['destination'],
           request: state.extra is IndoorArRequest
               ? state.extra as IndoorArRequest
               : null,
           gateway: context.read<NavigationFlowController>().searchGateway,
           tokenGateway: indoorArTokenGateway,
-          anchor: floorPressureSource == null
-              ? null
-              : StartFloorAnchor(
-                  source: floorPressureSource,
-                  bootClock: launcher.bootClockSeconds,
-                ),
         );
       },
     ),
