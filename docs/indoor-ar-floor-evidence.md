@@ -13,9 +13,3 @@ Destination and localize requests use bridge schema version 2. Flutter sends no
 starting floor, pressure summary or boot-clock stamp. The `floor` field describes the destination or
 room context and is optional for localize requests. See the [Unity spec](https://github.com/navipet-senior-project/NaviPetUnity/blob/docs/indoor-floor-route-spec/SPEC.md#floor-fusion)
 for floor detection and localization hints.
-
-## Debug pressure recorder
-
-The debug-only recorder still reads the barometer via `sensors_plus` and can
-export recordings for local measurements. It does not feed Indoor AR. See the
-[debug recorder instructions](../README.md#wave-d-floor-pressure-measurements).
