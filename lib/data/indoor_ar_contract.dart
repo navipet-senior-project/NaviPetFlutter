@@ -32,108 +32,6 @@ class IndoorArToken {
   String toString() => 'IndoorArToken(expiresOn: $expiresOn)';
 }
 
-/// The floor the user confirmed they stand on, with the barometer's verdict on
-/// whether the phone has stayed on one level since. The summary carries
-/// no raw pressure, location, or wall-clock time.
-class IndoorArStartFloor {
-  IndoorArStartFloor({
-    required this.floor,
-    required this.ageS,
-    required this.moved,
-    required this.sampleAgeS,
-    this.deltaHpa,
-    this.requestSentAtBootS,
-  }) {
-    // Negated range checks so NaN is rejected too.
-    if (!(ageS >= 0 && ageS.isFinite)) {
-      throw ArgumentError.value(ageS, 'ageS', 'must be finite and >= 0');
-    }
-    if (!(sampleAgeS >= 0 && sampleAgeS.isFinite)) {
-      throw ArgumentError.value(
-        sampleAgeS,
-        'sampleAgeS',
-        'must be finite and >= 0',
-      );
-    }
-    final delta = deltaHpa;
-    if (delta != null && !delta.isFinite) {
-      throw ArgumentError.value(delta, 'deltaHpa', 'must be finite');
-    }
-    final sentAt = requestSentAtBootS;
-    if (sentAt != null && !(sentAt >= 0 && sentAt.isFinite)) {
-      throw ArgumentError.value(
-        sentAt,
-        'requestSentAtBootS',
-        'must be finite and >= 0',
-      );
-    }
-  }
-
-  final String floor;
-
-  /// Seconds since the user confirmed the floor, on a monotonic clock.
-  final double ageS;
-  final bool moved;
-
-  /// Seconds since the newest barometer sample.
-  final double sampleAgeS;
-
-  /// Current settled level minus the level at confirmation, in hPa. Negative
-  /// means pressure fell, so the phone went up. Relative only; never an
-  /// absolute reading. Sent only for a [moved] start, with [requestSentAtBootS]
-  /// (see [toJson]).
-  final double? deltaHpa;
-
-  /// Device boot clock in seconds (includes sleep) taken just before [ageS]
-  /// and [sampleAgeS] were computed. Unity needs it to age the evidence across
-  /// the handoff; without it Unity sends no height hint.
-  final double? requestSentAtBootS;
-
-  static const maxConfirmationAge = Duration(minutes: 20);
-  static const maxSampleAge = Duration(seconds: 10);
-  static const moveHpa = 0.30;
-  static const maxDeltaHpa = 3.0;
-  static final _floorDigits = RegExp(r'^[0-9]+$');
-
-  bool get hasUsableDelta {
-    final delta = deltaHpa;
-    return moved &&
-        delta != null &&
-        delta.abs() >= moveHpa &&
-        delta.abs() <= maxDeltaHpa;
-  }
-
-  static String? normalizeFloor(String floor) {
-    final value = floor.trim();
-    if (!_floorDigits.hasMatch(value)) return null;
-    final number = int.tryParse(value, radix: 10);
-    return number != null && number >= 1 && number <= 2147483647 ? value : null;
-  }
-
-  Map<String, Object?> toJson() {
-    final value = normalizeFloor(floor);
-    if (value == null ||
-        ageS > maxConfirmationAge.inSeconds ||
-        sampleAgeS > maxSampleAge.inSeconds) {
-      return {};
-    }
-    final sentAt = requestSentAtBootS;
-    final sendHint = sentAt != null && hasUsableDelta;
-    return {
-      'floorEvidenceVersion': 1,
-      'startFloor': value,
-      'startFloorAgeS': ageS,
-      if (sendHint) 'requestSentAtBootS': sentAt,
-      'pressureSinceStart': {
-        'settled': true,
-        'moved': moved,
-        'sampleAgeS': sampleAgeS,
-        if (sendHint) 'deltaHpa': deltaHpa,
-      },
-    };
-  }
-}
-
 /// One AR session: a saved door, or localization with no door pose.
 class IndoorArRequest {
   IndoorArRequest({
@@ -145,7 +43,6 @@ class IndoorArRequest {
     required this.mapCode,
     required this.frame,
     this.arToken,
-    this.startFloor,
   }) : mode = null {
     if (doorKey.isEmpty || floor.isEmpty || mapCode.isEmpty) {
       throw ArgumentError('doorKey, floor and mapCode must not be empty');
@@ -170,7 +67,6 @@ class IndoorArRequest {
     required this.mapCode,
     required this.frame,
     this.arToken,
-    this.startFloor,
   }) : mode = localizeMode,
        doorKey = '',
        position = const IndoorArVector3(0, 0, 0),
@@ -210,22 +106,15 @@ class IndoorArRequest {
   /// localisation, such as the transport spike.
   final IndoorArToken? arToken;
 
-  /// Optional floor evidence. See `docs/indoor-ar-floor-evidence.md`.
-  final IndoorArStartFloor? startFloor;
-
   bool get isLocalize => mode == localizeMode;
 
-  IndoorArRequest withArToken(
-    IndoorArToken token, {
-    required IndoorArStartFloor? startFloor,
-  }) => isLocalize
+  IndoorArRequest withArToken(IndoorArToken token) => isLocalize
       ? IndoorArRequest.localize(
           room: room,
           floor: floor,
           mapCode: mapCode,
           frame: frame,
           arToken: token,
-          startFloor: startFloor,
         )
       : IndoorArRequest(
           room: room,
@@ -236,7 +125,6 @@ class IndoorArRequest {
           mapCode: mapCode,
           frame: frame,
           arToken: token,
-          startFloor: startFloor,
         );
 
   Map<String, Object?> toJson() => isLocalize
@@ -248,7 +136,6 @@ class IndoorArRequest {
           if (room.isNotEmpty) 'room': room,
           if (floor.isNotEmpty) 'floor': floor,
           if (arToken != null) 'arToken': arToken!.toJson(),
-          if (startFloor != null) ...startFloor!.toJson(),
         }
       : {
           'schemaVersion': schemaVersion,
@@ -261,7 +148,6 @@ class IndoorArRequest {
           'frame': frame,
           'capabilities': [signArrivalCapability],
           if (arToken != null) 'arToken': arToken!.toJson(),
-          if (startFloor != null) ...startFloor!.toJson(),
         };
 }
 

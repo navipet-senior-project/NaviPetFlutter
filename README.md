@@ -79,9 +79,9 @@ phone unless a note says so.
 
 | Layer | Owns | Does not own |
 | --- | --- | --- |
-| Flutter (`lib/`) | Entry points, the floor question, camera permission, requesting a token, building the request, decoding the result, user-facing messages | Localization, camera pose, indoor routing |
-| Native hosts (`android/`, `ios/`) | The `navipet/indoor_ar` method channel, starting Unity, returning its result, the device boot clock | Request contents (passed through as one string) |
-| [NaviPetUnity](https://github.com/navipet-senior-project/NaviPetUnity) | AR session, MultiSet localization, sign (OCR) recognition, hallway routing and HUD, [floor policy](#sensor-evidence), and height hints in exports that include [Unity PR 39](https://github.com/navipet-senior-project/NaviPetUnity/pull/39) | Place lookup, tokens |
+| Flutter (`lib/`) | Entry points, camera permission, requesting a token, building the request, decoding the result, user-facing messages | Localization, camera pose, indoor routing |
+| Native hosts (`android/`, `ios/`) | The `navipet/indoor_ar` method channel, starting Unity, returning its result | Request contents (passed through as one string) |
+| [NaviPetUnity](https://github.com/navipet-senior-project/NaviPetUnity) | AR session, MultiSet localization, sign (OCR) recognition, hallway routing and HUD, [floor detection and localization hints](#sensor-evidence) | Place lookup, tokens |
 | [NavipetBackend](https://github.com/navipet-senior-project/NavipetBackend) | Place records with the saved door pose, token minting through `POST /indoor/ar-token`, the MultiSet credentials | Anything on the phone |
 
 ### VEC floor maps
@@ -119,10 +119,9 @@ same **Verify with AR** lookup.
    invalid pose becomes a `mode: localize` request with no door fields, so AR
    scans to find the phone without inventing a destination. Only VEC floors 1 to
    3 (`indoor_floor_coverage.dart`) launch.
-3. **Floor question** (optional). See [sensor evidence](#sensor-evidence).
-4. **Camera permission.** Flutter checks permission before requesting a token.
+3. **Camera permission.** Flutter checks permission before requesting a token.
    Denying the prompt exits the launch screen. Permanent denial offers Settings.
-5. **Token.** Flutter calls `POST /indoor/ar-token` with the user's session
+4. **Token.** Flutter calls `POST /indoor/ar-token` with the user's session
    bearer token. The backend exchanges its own MultiSet credentials and
    returns a short-lived `{token, expiresOn}`. The endpoint is authenticated
    and limited to 5 requests per minute per user. Flutter receives only the
@@ -131,14 +130,14 @@ same **Verify with AR** lookup.
    stays on the backend and Flutter never receives it. Private Unity exports
    may still contain MultiSet credentials. See
    [Unity AR without installing Unity](#unity-ar-without-installing-unity).
-6. **Bridge.** Flutter sends one JSON string over the `navipet/indoor_ar`
+5. **Bridge.** Flutter sends one JSON string over the `navipet/indoor_ar`
    channel. Android starts `UnityHostActivity` (a separate `:unity` process)
    with `startActivityForResult`; iOS hands it to `IndoorArHost` in the embedded
    `UnityFramework`. Android needs the private AAR. iOS needs both the prebuilt
    `UnityFramework` and `ios/unity-ar/UnityAr.xcconfig` to set
    `UNITY_AR_ENABLED`. A build without Unity support returns `unavailable`.
    See [Unity AR without installing Unity](#unity-ar-without-installing-unity).
-7. **Result.** Unity returns JSON with a `status` of `arrived`, `cancelled`,
+6. **Result.** Unity returns JSON with a `status` of `arrived`, `cancelled`,
    `localizationFailed`, `unavailable`, or `error`. Every status requires
    nonnegative integers for `localizationQueries` and `durationMs`. For every
    status, non-null `checkDistanceM` and `confidence` must be finite numbers,
@@ -152,16 +151,15 @@ same **Verify with AR** lookup.
    request, Flutter confirms arrival when `signRoom` matches the destination
    `doorKey` after ignoring case and non-alphanumeric characters. Otherwise
    it reports the distance if supplied or shows the `BAD_RESULT` message.
-   A valid `cancelled` result exits silently. See [sensor evidence](#sensor-evidence)
-   for localization retries. Other results show a message and return to the
-   previous screen, or to the map if there is no prior screen.
+   A valid `cancelled` result exits silently. Other returned results show a
+   message and return to the previous screen or to the map.
 
 ### Bridge contract (v2)
 
 Flutter defines the contract in `lib/data/indoor_ar_contract.dart`. Unity
 parses it in `IndoorArContract`. Poses pass through in the MultiSet MapSet
-frame (metres, +Y up). Both modes send `schemaVersion: 2` and accept optional
-floor evidence. A destination request carries `room`, `doorKey`, `floor`,
+frame (metres, +Y up). Both modes send `schemaVersion: 2`. A destination
+request carries `room`, `doorKey`, `floor`,
 `position`, `headingDeg`, `mapCode`, `frame`,
 `capabilities: ["signArrival"]`, and `arToken`. The `signArrival` capability
 allows Unity to report a confirmed destination sign without a distance.
@@ -171,38 +169,10 @@ A localization request carries
 
 ### Sensor evidence
 
-Unity builds with the floor policy can use this optional evidence to reject
-wrong-floor matches. Older exports ignore it. An export that includes
-[Unity PR 39](https://github.com/navipet-senior-project/NaviPetUnity/pull/39)
-can send a height hint on the first MultiSet request when host evidence meets
-the Unity contract.
-
-- **Floor confirmation.** Flutter asks which floor the user is standing on
-  before collecting barometer readings. Select **Skip** to proceed without
-  collecting readings. After confirming the floor, hold the phone still for
-  about 20 s or select **Continue without waiting** to proceed without
-  evidence. Phones without a usable barometer can proceed without evidence.
-- **What is sent.** Flutter can attach the user's confirmed starting floor,
-  the age of the confirmation, and a summary of recent settled barometer
-  readings and whether pressure changed. Unity uses that summary to evaluate
-  floor matches. When eligible, Flutter also sends a signed pressure change
-  with a boot-clock stamp so Unity can estimate a floor-height hint and check
-  freshness. The evidence contains no raw pressure, wall-clock time, or
-  location.
-- **Failure handling.** Without valid floor evidence at launch, Unity's
-  **Try again** retries in the same session. This includes evidence Unity
-  rejects as stale. With valid evidence, Unity's **Try again** returns
-  `localizationFailed` to Flutter. When Flutter receives that result after
-  sending floor evidence, its launch screen offers **Try again** for a fresh
-  floor confirmation or **Back to map** to exit. If Flutter receives that
-  result without having sent evidence, it shows a message and exits.
-- See the [Flutter floor-evidence guide](docs/indoor-ar-floor-evidence.md)
-  for thresholds and clock handling and the
-  [Unity floor-evidence contract](https://github.com/navipet-senior-project/NaviPetUnity/blob/0203e2206ba8a39e67e5db8eab3854c50351d2d3/docs/floor-evidence-contract.md)
-  for Unity's validation and hint rules.
-
-The debug-only recorder and VEC Wi-Fi survey below are experiments. They do not
-feed the AR request.
+Unity detects the current floor and retries localization inside AR. Flutter
+starts AR after camera permission and token minting. The launch request carries
+no starting floor or pressure. See the
+[Flutter floor-evidence guide](docs/indoor-ar-floor-evidence.md).
 
 ### Routing
 

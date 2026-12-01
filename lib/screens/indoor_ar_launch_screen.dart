@@ -11,7 +11,6 @@ import '../data/indoor_ar_contract.dart';
 import '../data/indoor_ar_launcher.dart';
 import '../data/indoor_ar_token_gateway.dart';
 import '../data/indoor_floor_coverage.dart';
-import '../data/start_floor_anchor.dart';
 
 /// Prepares a Unity AR session and handles its result.
 class IndoorArLaunchScreen extends StatefulWidget {
@@ -22,10 +21,8 @@ class IndoorArLaunchScreen extends StatefulWidget {
     required this.gateway,
     required this.tokenGateway,
     this.request,
-    this.anchor,
     this.now = DateTime.now,
     this.monotonicNow,
-    this.bootClock,
     this.cameraStatus = _cameraStatus,
     this.requestCamera = _requestCamera,
     this.openSettings = openAppSettings,
@@ -36,17 +33,11 @@ class IndoorArLaunchScreen extends StatefulWidget {
   final IndoorArRequest? request;
   final CampusSearchGateway gateway;
 
-  /// Null skips the floor question. The screen owns and resets the anchor.
-  final StartFloorAnchor? anchor;
-
   /// Null when the app has no backend session to ask; AR is then unavailable.
   final IndoorArTokenGateway? tokenGateway;
   final DateTime Function() now;
   final Duration Function()? monotonicNow;
 
-  /// Device boot-clock seconds for Unity's evidence aging. Null sends no stamp,
-  /// so Unity sends no height hint.
-  final Future<double?> Function()? bootClock;
   final Future<PermissionStatus> Function() cameraStatus;
   final Future<PermissionStatus> Function() requestCamera;
   final Future<bool> Function() openSettings;
@@ -80,15 +71,9 @@ class _IndoorArLaunchScreenState extends State<IndoorArLaunchScreen>
   String? _placeLookupFailure;
   var _rationale = false;
   var _blocked = false;
-  var _choosingFloor = false;
-  var _holding = false;
   var _exiting = false;
-  String? _retryText;
-  StartFloorAnchor? _anchor;
-  Timer? _holdPoll;
   Completer<void>? _resumeWait;
   int _launchGeneration = 0;
-  int _focusLossGeneration = 0;
   late final Stopwatch _launchClock = Stopwatch()..start();
 
   Duration _elapsedNow() => widget.monotonicNow?.call() ?? _launchClock.elapsed;
@@ -107,9 +92,6 @@ class _IndoorArLaunchScreenState extends State<IndoorArLaunchScreen>
   @override
   void initState() {
     super.initState();
-    // Kept from the first build: a router rebuild hands the widget a fresh
-    // anchor. It reads no sensor until the user confirms a floor.
-    _anchor = widget.anchor;
     WidgetsBinding.instance.addObserver(this);
     // After the first frame: leaving pops the route, which initState cannot do.
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
@@ -119,14 +101,10 @@ class _IndoorArLaunchScreenState extends State<IndoorArLaunchScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _releaseResumeWait();
-      _checkHold();
       return;
     }
-    _focusLossGeneration++;
     if (_isBackgrounded(state)) {
       _launchGeneration++;
-      _holdPoll?.cancel();
-      _anchor?.invalidate();
     }
   }
 
@@ -136,12 +114,7 @@ class _IndoorArLaunchScreenState extends State<IndoorArLaunchScreen>
       _unavailable = false;
       _tokenFailed = false;
       _placeLookupFailure = null;
-      _retryText = null;
     });
-    // A retry asks again: an old answer is never reused, and nothing is read
-    // until the user confirms a floor once more.
-    await _anchor?.reset();
-    if (!_active) return;
     if (defaultTargetPlatform != TargetPlatform.android &&
         defaultTargetPlatform != TargetPlatform.iOS) {
       _leave("AR mode isn't available on this device.");
@@ -213,48 +186,13 @@ class _IndoorArLaunchScreenState extends State<IndoorArLaunchScreen>
         return;
       }
     }
-    if (_anchor != null) {
-      setState(() => _choosingFloor = true);
-      return;
-    }
     await _checkCamera();
   }
 
   Future<void> _retry() async {
-    if (_unavailable || _retryText != null || _placeLookupFailure != null) {
+    if (_unavailable || _placeLookupFailure != null) {
       await _start();
     }
-  }
-
-  /// [floor] is what the user said they stand on; null means they skipped.
-  Future<void> _floorChosen(String? floor) async {
-    if (!_active || !_choosingFloor) return;
-    setState(() => _choosingFloor = false);
-    if (floor == null || !_anchor!.confirmFloor(floor)) {
-      await _checkCamera();
-      return;
-    }
-    // The barometer needs a still phone for about 20 s after the answer.
-    setState(() => _holding = true);
-    _holdPoll = Timer.periodic(
-      const Duration(milliseconds: 500),
-      (_) => _checkHold(),
-    );
-    _checkHold();
-  }
-
-  void _checkHold() {
-    if (_active && _resumed && _holding && _anchor!.resolved) {
-      unawaited(_stopHolding());
-    }
-  }
-
-  Future<void> _stopHolding({bool discard = false}) async {
-    if (!_active || !_holding) return;
-    _holdPoll?.cancel();
-    setState(() => _holding = false);
-    if (discard) unawaited(_anchor?.reset());
-    await _checkCamera();
   }
 
   Future<void> _checkCamera() async {
@@ -292,7 +230,6 @@ class _IndoorArLaunchScreenState extends State<IndoorArLaunchScreen>
   }
 
   void _blockCamera() {
-    unawaited(_anchor?.reset());
     setState(() => _blocked = true);
   }
 
@@ -303,7 +240,6 @@ class _IndoorArLaunchScreenState extends State<IndoorArLaunchScreen>
     if (!_active) return;
     // Minted now, after the camera step, so it is as fresh as possible and a
     // refused permission never spends one of the 5-per-minute requests.
-    final IndoorArStartFloor? evidence;
     final IndoorArResult result;
     try {
       final gateway = widget.tokenGateway;
@@ -311,23 +247,10 @@ class _IndoorArLaunchScreenState extends State<IndoorArLaunchScreen>
       final generation = _launchGeneration;
       final mintWallTime = widget.now();
       final mintStarted = _elapsedNow();
-      final bootClock = widget.bootClock;
       final token = await gateway.fetch();
-      double? sentAt;
-      int focusLossGeneration;
-      // Stamped just before the ages are computed, so Unity's added send-to-SDK
-      // time can only overstate them.
-      do {
-        while (_active && !_resumed) {
-          await (_resumeWait ??= Completer<void>()).future;
-        }
-        if (!_active) return;
-        focusLossGeneration = _focusLossGeneration;
-        sentAt =
-            bootClock != null && _anchor?.evidence()?.hasUsableDelta == true
-            ? await bootClock()
-            : null;
-      } while (_active && focusLossGeneration != _focusLossGeneration);
+      while (_active && !_resumed) {
+        await (_resumeWait ??= Completer<void>()).future;
+      }
       if (!_active) return;
       // Monotonic elapsed time advances the phone's clock from mint start, so
       // this expiry check inherits any clock skew already present at minting.
@@ -337,10 +260,7 @@ class _IndoorArLaunchScreenState extends State<IndoorArLaunchScreen>
           !token.expiresOn.isAfter(widget.now().add(_tokenMargin))) {
         throw const IndoorArTokenException(0);
       }
-      evidence = _anchor?.evidence(requestSentAtBootS: sentAt);
-      unawaited(_anchor?.reset());
-      final request = _request!.withArToken(token, startFloor: evidence);
-      if (!_active) return;
+      final request = _request!.withArToken(token);
       // Checked synchronously before the channel call. shortcut: the platform
       // call itself is asynchronous, so Home pressed in that instant can still
       // reach the native handler; closing it needs a native foreground guard.
@@ -348,7 +268,6 @@ class _IndoorArLaunchScreenState extends State<IndoorArLaunchScreen>
       result = await widget.launcher.launch(request);
     } on IndoorArTokenException {
       if (!_active) return;
-      unawaited(_anchor?.reset()); // the failure screen collects nothing
       setState(() {
         _unavailable = true;
         _tokenFailed = true;
@@ -356,12 +275,6 @@ class _IndoorArLaunchScreenState extends State<IndoorArLaunchScreen>
       return;
     }
     if (!_active) return;
-    if (evidence != null &&
-        result.status == IndoorArStatus.localizationFailed) {
-      // Unity's "Try again" returns here (Addendum 9): ask the floor afresh.
-      setState(() => _retryText = _resultText(result));
-      return;
-    }
     _leave(_resultText(result));
   }
 
@@ -406,8 +319,6 @@ class _IndoorArLaunchScreenState extends State<IndoorArLaunchScreen>
     if (_exiting) return;
     _exiting = true;
     _releaseResumeWait();
-    _holdPoll?.cancel();
-    unawaited(_anchor?.reset());
   }
 
   void _leave(String? message) {
@@ -445,13 +356,7 @@ class _IndoorArLaunchScreenState extends State<IndoorArLaunchScreen>
 
   Widget _scaffold() => Scaffold(
     appBar:
-        _blocked ||
-            _rationale ||
-            _unavailable ||
-            _choosingFloor ||
-            _holding ||
-            _retryText != null ||
-            _placeLookupFailure != null
+        _blocked || _rationale || _unavailable || _placeLookupFailure != null
         ? AppBar(title: const Text('AR mode'))
         : null,
     body: Center(child: SingleChildScrollView(child: _content())),
@@ -465,14 +370,6 @@ class _IndoorArLaunchScreenState extends State<IndoorArLaunchScreen>
           back: 'Back to map',
           onBack: () => _leave(null),
         )
-      : _retryText != null
-      ? _message(
-          _retryText!,
-          action: 'Try again',
-          onAction: _retry,
-          back: 'Back to map',
-          onBack: () => _leave(null),
-        )
       : _unavailable
       ? _message(
           _tokenFailed
@@ -482,51 +379,6 @@ class _IndoorArLaunchScreenState extends State<IndoorArLaunchScreen>
           onAction: _retry,
           back: 'Back to map',
           onBack: () => _leave(null),
-        )
-      : _holding
-      ? Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Hold still for a few seconds while NaviPet checks your '
-                'floor with the barometer.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              const CircularProgressIndicator(),
-              TextButton(
-                onPressed: () => _stopHolding(discard: true),
-                child: const Text('Continue without waiting'),
-              ),
-            ],
-          ),
-        )
-      : _choosingFloor
-      ? Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Which floor are you standing on? Choosing one turns on the '
-                "barometer to check you don't change floors. Skip to "
-                'continue without it.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              for (final floor in scannedIndoorFloors.toList()..sort())
-                FilledButton(
-                  onPressed: () => _floorChosen(floor),
-                  child: Text('Floor $floor'),
-                ),
-              TextButton(
-                onPressed: () => _floorChosen(null),
-                child: const Text('Skip'),
-              ),
-            ],
-          ),
         )
       : _blocked
       ? _message(
