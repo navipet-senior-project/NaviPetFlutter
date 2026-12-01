@@ -199,7 +199,7 @@ class _IndoorPositioningScreenState extends State<IndoorPositioningScreen> {
               Text(
                 _engine.pressureProfile?.isUsable == true
                     ? 'Pressure profile loaded from saved, user-confirmed floor runs.'
-                    : 'Pressure profile needs a recording that starts on floor 1 and has samples from at least one other confirmed floor. Enter floor numbers 1–5 consistently in /dev/floor-pressure.',
+                    : 'Pressure profile needs a recording that starts on floor 1 and has samples from at least one other confirmed floor.',
               ),
               if (_engine.latestPressure != null)
                 Text(
