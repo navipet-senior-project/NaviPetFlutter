@@ -100,6 +100,7 @@ Future<void> _twice(
   required double accuracy,
 }) async {
   for (var i = 0; i < 2; i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 2));
     await controller.onLiveLocation(
       _offset(north),
       accuracyMeters: accuracy,

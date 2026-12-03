@@ -378,7 +378,7 @@ void main() {
     await controller.onLiveLocation(
       harness.hornCoordinate,
       accuracyMeters: 5,
-      timestamp: DateTime.now(),
+      timestamp: DateTime.now().subtract(const Duration(milliseconds: 100)),
     );
     await controller.onLiveLocation(
       harness.hornCoordinate,
@@ -538,7 +538,7 @@ void main() {
     await controller.onLiveLocation(
       harness.hornCoordinate,
       accuracyMeters: 5,
-      timestamp: DateTime.now(),
+      timestamp: DateTime.now().subtract(const Duration(milliseconds: 100)),
     );
     await controller.onLiveLocation(
       harness.hornCoordinate,

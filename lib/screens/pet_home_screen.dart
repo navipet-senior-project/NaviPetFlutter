@@ -96,25 +96,40 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
             final scaler = MediaQuery.textScalerOf(context);
             final hudCompact = compact || scaler.scale(1) > 1.5;
             final hudTop = MediaQuery.paddingOf(context).top + 8;
-            // shortcut: estimated two-row HUD height (56 row, 8 gap, level
-            // chip), measure it instead if the HUD gains rows.
             final hudBottom = hudCompact
                 ? hudTop + 64 + math.max(56.0, 28 + scaler.scale(15) * 1.5)
-                : 0.0;
+                : hudTop + 64;
+            final night = _now.hour < 5 || _now.hour >= 21;
+            final evening = _now.hour >= 17 && _now.hour < 21;
             return Stack(
               children: [
                 Positioned.fill(
-                  child: CustomPaint(painter: _RoomPainter(hudBottom, _now)),
+                  child: Image.asset(
+                    'assets/images/navipet_background.png',
+                    fit: BoxFit.cover,
+                    alignment: Alignment.bottomCenter,
+                  ),
+                ),
+                if (night || evening)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ColoredBox(
+                        color: night
+                            ? const Color(0xB9001429)
+                            : const Color(0x4D0A2940),
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  top: hudBottom + 8,
+                  left: 16,
+                  right: 16,
+                  child: Center(child: _clock(_now)),
                 ),
                 Positioned(
-                  right: 16,
-                  top:
-                      constraints.maxHeight * .15 +
-                      math.max(
-                        0.0,
-                        hudBottom + 12 - constraints.maxHeight * .20,
-                      ),
-                  child: _roomWallControls(_now),
+                  left: 16,
+                  top: hudBottom + 74,
+                  child: _calendarShortcut(_now),
                 ),
                 Positioned(
                   top: hudTop,
@@ -154,11 +169,8 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
                 ),
                 Positioned(
                   right: 12,
-                  top: 0,
-                  bottom: 0,
-                  child: Center(
-                    child: PetSectionSideNavigation(active: PetSectionTab.home),
-                  ),
+                  top: constraints.maxHeight * .52,
+                  child: PetSectionSideNavigation(active: PetSectionTab.home),
                 ),
               ],
             );
@@ -297,12 +309,14 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
         child: SizedBox.square(
           key: const ValueKey('pet-mascot'),
           dimension: height,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              _BlinkingPet(height: height),
-              const PetHomeOutfit(),
-            ],
+          child: _FloatingPet(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _BlinkingPet(height: height),
+                const PetHomeOutfit(),
+              ],
+            ),
           ),
         ),
       ),
@@ -329,109 +343,99 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
     ),
   );
 
-  Widget _roomWallControls(DateTime now) => SizedBox(
-    width: 112,
+  Widget _clock(DateTime now) => Container(
+    width: 150,
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+    decoration: BoxDecoration(
+      color: const Color(0xFF25384B),
+      border: Border.all(color: const Color(0xFF17283A), width: 2),
+      borderRadius: BorderRadius.circular(10),
+      boxShadow: const [
+        BoxShadow(color: Color(0x3300244E), offset: Offset(0, 3)),
+      ],
+    ),
     child: Column(
-      mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 100,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          decoration: BoxDecoration(
-            color: const Color(0xFF25384B),
-            border: Border.all(color: const Color(0xFF17283A), width: 2),
-            borderRadius: BorderRadius.circular(10),
-            boxShadow: const [
-              BoxShadow(color: Color(0x3300244E), offset: Offset(0, 3)),
-            ],
-          ),
-          child: Column(
-            children: [
-              Text(
-                _digitalTime(now),
-                key: const ValueKey('pet-digital-clock'),
-                style: const TextStyle(
-                  color: Color(0xFFFFE6A8),
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.5,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
-              Text(
-                _timeOfDayLabel(now),
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1,
-                ),
-              ),
-            ],
+        Text(
+          _digitalTime(now),
+          key: const ValueKey('pet-digital-clock'),
+          style: const TextStyle(
+            color: Color(0xFFFFE6A8),
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.5,
+            fontFeatures: [FontFeature.tabularFigures()],
           ),
         ),
-        const SizedBox(height: 8),
-        Semantics(
-          button: true,
-          label: "Open today's daily tasks in the calendar",
-          child: Material(
-            color: const Color(0xFFFFF8E9),
-            elevation: 3,
-            borderRadius: BorderRadius.circular(10),
-            child: InkWell(
-              key: const ValueKey('pet-calendar-shortcut'),
-              borderRadius: BorderRadius.circular(10),
-              onTap: () => context.push('/checklist?focus=daily'),
-              child: Container(
-                width: 100,
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                decoration: BoxDecoration(
-                  border: Border.all(color: AppColors.petInk, width: 2),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Column(
-                  children: [
-                    Container(
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFD66D5E),
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(7),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      '${_weekdayShort(now.weekday)}  ${now.day}',
-                      style: const TextStyle(
-                        color: AppColors.petInk,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Icon(
-                      Icons.check_circle_outline,
-                      color: AppColors.blue,
-                      size: 22,
-                    ),
-                    const Text(
-                      "TODAY'S TASKS",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: AppColors.petInk,
-                        fontSize: 8,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: .3,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+        Text(
+          _timeOfDayLabel(now),
+          style: const TextStyle(
+            color: Colors.white70,
+            fontSize: 9,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1,
           ),
         ),
       ],
+    ),
+  );
+
+  Widget _calendarShortcut(DateTime now) => Semantics(
+    button: true,
+    label: "Open today's daily tasks in the calendar",
+    child: Material(
+      color: const Color(0xFFFFF8E9),
+      elevation: 3,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        key: const ValueKey('pet-calendar-shortcut'),
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => context.push('/checklist?focus=daily'),
+        child: Container(
+          width: 100,
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.petInk, width: 2),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(
+            children: [
+              Container(
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFD66D5E),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(7)),
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                '${_weekdayShort(now.weekday)}  ${now.day}',
+                style: const TextStyle(
+                  color: AppColors.petInk,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Icon(
+                Icons.check_circle_outline,
+                color: AppColors.blue,
+                size: 22,
+              ),
+              const Text(
+                "TODAY'S TASKS",
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.petInk,
+                  fontSize: 8,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: .3,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     ),
   );
 
@@ -642,6 +646,95 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
       );
 }
 
+class _FloatingPet extends StatefulWidget {
+  const _FloatingPet({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_FloatingPet> createState() => _FloatingPetState();
+}
+
+class _FloatingPetState extends State<_FloatingPet> {
+  bool _forward = true;
+  Timer? _pause;
+
+  @override
+  void dispose() {
+    _pause?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: _forward ? 1 : 0),
+      duration: const Duration(milliseconds: 5000),
+      onEnd: () {
+        _pause = Timer(const Duration(milliseconds: 150), () {
+          if (mounted) setState(() => _forward = !_forward);
+        });
+      },
+      builder: (context, value, child) {
+        final progress = _forward ? value : 1 - value;
+        return Stack(
+          fit: StackFit.expand,
+          clipBehavior: Clip.none,
+          children: [
+            Transform.translate(
+              offset: Offset(0, math.sin(progress * math.pi * 2) * 5),
+              child: child,
+            ),
+            IgnorePointer(
+              child: CustomPaint(painter: _PetBubblesPainter(progress)),
+            ),
+          ],
+        );
+      },
+      child: widget.child,
+    );
+  }
+}
+
+class _PetBubblesPainter extends CustomPainter {
+  const _PetBubblesPainter(this.progress);
+
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final phase in const [0.0, .17, .34, .51, .68, .85]) {
+      final life = (progress + phase) % 1;
+      final opacity = math.sin(life * math.pi) * .9;
+      final center = Offset(
+        size.width * (.19 - life * .11) + math.sin(life * 7 + phase * 9) * 4,
+        size.height * (.52 - life * .50),
+      );
+      final radius = 4 + life * 4;
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..color = const Color(0xFFBCEEFF).withValues(alpha: opacity * .38),
+      );
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..color = Colors.white.withValues(alpha: opacity)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PetBubblesPainter oldDelegate) =>
+      oldDelegate.progress != progress;
+}
+
 class _BlinkingPet extends StatefulWidget {
   const _BlinkingPet({required this.height});
   final double height;
@@ -683,37 +776,17 @@ class _BlinkingPetState extends State<_BlinkingPet> {
     final closed = _closed && !MediaQuery.disableAnimationsOf(context);
     const openFrame = AssetImage('assets/images/navipet-open.png');
     const closedFrame = AssetImage('assets/images/navipet-blink.png');
-    const duration = Duration(milliseconds: 75);
+    const duration = Duration(milliseconds: 60);
     return SizedBox.square(
       dimension: widget.height,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const ClipPath(
-            clipper: _BlinkRegions(outside: true),
-            clipBehavior: Clip.hardEdge,
-            child: Image(image: openFrame, excludeFromSemantics: true),
-          ),
-          ClipPath(
-            clipper: const _BlinkRegions(),
-            clipBehavior: Clip.hardEdge,
-            child: AnimatedOpacity(
-              opacity: closed ? 1 : 0,
-              duration: duration,
-              child: const Image(
-                image: closedFrame,
-                excludeFromSemantics: true,
-              ),
-            ),
-          ),
-          ClipPath(
-            clipper: const _BlinkRegions(),
-            clipBehavior: Clip.hardEdge,
-            child: AnimatedOpacity(
-              opacity: closed ? 0 : 1,
-              duration: duration,
-              child: const Image(image: openFrame, excludeFromSemantics: true),
-            ),
+          const Image(image: openFrame, excludeFromSemantics: true),
+          AnimatedOpacity(
+            opacity: closed ? 1 : 0,
+            duration: duration,
+            child: const Image(image: closedFrame, excludeFromSemantics: true),
           ),
         ],
       ),
@@ -721,204 +794,9 @@ class _BlinkingPetState extends State<_BlinkingPet> {
   }
 }
 
-/// The 1080px source frames differ only inside these two rectangles.
-class _BlinkRegions extends CustomClipper<Path> {
-  const _BlinkRegions({this.outside = false});
-  final bool outside;
-
-  @override
-  Path getClip(Size size) {
-    Rect scaled(double left, double top, double right, double bottom) =>
-        Rect.fromLTRB(
-          left * size.width / 1080,
-          top * size.height / 1080,
-          right * size.width / 1080,
-          bottom * size.height / 1080,
-        );
-    final path = Path()
-      ..fillType = PathFillType.evenOdd
-      ..addRect(scaled(0, 180, 270, 360))
-      ..addRect(scaled(360, 270, 720, 450));
-    if (outside) path.addRect(Offset.zero & size);
-    return path;
-  }
-
-  @override
-  bool shouldReclip(covariant _BlinkRegions oldClipper) =>
-      outside != oldClipper.outside;
-}
-
-/// The rug Elbee stands on. Shared by the painter and the mascot anchor.
+/// Anchor for Elbee in the lower part of the underwater scene.
 Rect petRugRect(Size room) => Rect.fromCenter(
   center: Offset(room.width / 2, room.height * .68 + 54),
   width: room.width * .7,
   height: 56,
 );
-
-class _RoomPainter extends CustomPainter {
-  const _RoomPainter(this.hudBottom, this.now);
-
-  /// Bottom of a two-row HUD, or 0. The wall art moves down to clear it.
-  final double hudBottom;
-  final DateTime now;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final hour = now.hour;
-    final night = hour < 5 || hour >= 21;
-    final evening = hour >= 17 && hour < 21;
-    final wall = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: night
-            ? const [Color(0xFF29394F), Color(0xFF52606C)]
-            : evening
-            ? const [Color(0xFFE6C7B8), Color(0xFFF1DAB8)]
-            : const [Color(0xFFDDF1EF), Color(0xFFF2E9D6)],
-      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height * .68));
-    final floor = Paint()
-      ..color = night
-          ? const Color(0xFF9B8059)
-          : evening
-          ? const Color(0xFFE4C18F)
-          : const Color(0xFFF3E2B0);
-    final trim = Paint()
-      ..color = night ? const Color(0xFF80694D) : const Color(0xFFE3CF98);
-    final white = Paint()..color = Colors.white;
-    final navy = Paint()
-      ..color = AppColors.petInk
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-
-    canvas.drawRect(Offset.zero & size, wall);
-    final floorTop = size.height * .68;
-    canvas.drawRect(
-      Rect.fromLTWH(0, floorTop, size.width, size.height - floorTop),
-      floor,
-    );
-    canvas.drawRect(Rect.fromLTWH(0, floorTop, size.width, 6), trim);
-
-    final drop = math.max(0.0, hudBottom + 12 - size.height * .20);
-    final window = Rect.fromLTWH(
-      size.width * .08,
-      size.height * .20 + drop,
-      116,
-      136,
-    );
-    final windowPath = Path()
-      ..moveTo(window.left, window.bottom)
-      ..lineTo(window.left, window.top + 55)
-      ..quadraticBezierTo(window.left, window.top, window.left + 58, window.top)
-      ..quadraticBezierTo(
-        window.right,
-        window.top,
-        window.right,
-        window.top + 55,
-      )
-      ..lineTo(window.right, window.bottom)
-      ..close();
-    final sky = night
-        ? const [Color(0xFF101D3A), Color(0xFF263B62)]
-        : evening
-        ? const [Color(0xFFF2A06E), Color(0xFF806B9C)]
-        : hour < 12
-        ? const [Color(0xFFFFD7A0), Color(0xFF9BCBEA)]
-        : const [Color(0xFF80C7ED), Color(0xFFD3F0FF)];
-    canvas.drawPath(
-      windowPath,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: sky,
-        ).createShader(window),
-    );
-    if (night) {
-      final moonPaint = Paint()..color = const Color(0xFFFFE7A6);
-      canvas.drawCircle(
-        Offset(window.right - 27, window.top + 34),
-        10,
-        moonPaint,
-      );
-      canvas.drawCircle(
-        Offset(window.right - 22, window.top + 30),
-        10,
-        Paint()..color = sky.first,
-      );
-      for (final point in [
-        Offset(window.left + 25, window.top + 29),
-        Offset(window.left + 45, window.top + 16),
-        Offset(window.left + 82, window.top + 48),
-      ]) {
-        canvas.drawCircle(point, 1.5, Paint()..color = Colors.white);
-      }
-    } else {
-      canvas.drawCircle(
-        Offset(window.left + 28, window.top + 35),
-        12,
-        Paint()
-          ..color = evening ? const Color(0xFFFFC17B) : const Color(0xFFFFE796),
-      );
-    }
-    if (!night) {
-      final beam = Path()
-        ..moveTo(window.left + 30, window.bottom - 3)
-        ..lineTo(window.left - 14, floorTop)
-        ..lineTo(window.right + 42, floorTop)
-        ..lineTo(window.right - 17, window.bottom - 3)
-        ..close();
-      canvas.drawPath(
-        beam,
-        Paint()
-          ..shader =
-              LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: evening
-                    ? const [Color(0x24FFC17B), Color(0x08FFC17B)]
-                    : const [Color(0x20FFF2B2), Color(0x08FFF2B2)],
-              ).createShader(
-                Rect.fromLTRB(
-                  window.left - 14,
-                  window.bottom,
-                  window.right + 42,
-                  floorTop,
-                ),
-              ),
-      );
-    }
-    canvas.drawPath(
-      windowPath,
-      Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 6,
-    );
-    canvas.drawLine(
-      Offset(window.center.dx, window.top + 4),
-      Offset(window.center.dx, window.bottom),
-      Paint()
-        ..color = Colors.white
-        ..strokeWidth = 4,
-    );
-    canvas.drawLine(
-      Offset(window.left + 3, window.top + 68),
-      Offset(window.right - 3, window.top + 68),
-      Paint()
-        ..color = Colors.white
-        ..strokeWidth = 4,
-    );
-    canvas.drawPath(windowPath, navy);
-
-    final rug = petRugRect(size);
-    canvas.drawOval(rug, white);
-    canvas.drawOval(rug, navy);
-  }
-
-  @override
-  bool shouldRepaint(covariant _RoomPainter oldDelegate) =>
-      oldDelegate.hudBottom != hudBottom ||
-      oldDelegate.now.hour != now.hour ||
-      oldDelegate.now.minute != now.minute;
-}

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -83,22 +85,79 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
     );
   });
 
-  Future<void> _open(PetPackState state) => _run((service) async {
-    final reward = await service.open();
+  Future<void> _open(PetPackState state, int count) => _run((service) async {
+    final opening = await service.open(count);
     if (!mounted) return;
+    final app = context.read<AppState?>();
+    final userId = app?.activeUser?.id;
+    if (userId != null) app?.applyPackPurchaseBalance(userId, opening.balance);
     setState(
-      () => _state = PetPackState(state.balance, reward.unopened, {
+      () => _state = PetPackState(opening.balance, opening.unopened, {
         ...state.owned,
-        reward.item.id,
+        for (final reward in opening.rewards) reward.item.id,
       }, state.equipped),
     );
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => PetPackReveal(reward: reward),
+        builder: (_) => PetPackReveal(opening: opening),
       ),
     );
   });
+
+  void _showIndex() => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (context) => SafeArea(
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * .75,
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const Text(
+              'Pack Index',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Each pack gives one random item. Chances are per pack.',
+            ),
+            for (final rarity in PetRarity.values) ...[
+              const SizedBox(height: 18),
+              Text(
+                '${rarity.name.toUpperCase()} · ${(rarity.chance * 100).toStringAsFixed(2)}% · ${rarity.duplicateRefund} gems back for duplicates',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              for (final item in petItemCatalog.where(
+                (item) => item.rarity == rarity,
+              ))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: SizedBox.square(
+                    dimension: 52,
+                    child: PetItemArt(item: item),
+                  ),
+                  title: Text(item.name),
+                ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _packWithIndex() => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      const SizedBox(width: 48),
+      const FinStylePack(),
+      IconButton(
+        tooltip: 'Pack Index',
+        onPressed: _showIndex,
+        icon: const Icon(Icons.menu_book_outlined),
+      ),
+    ],
+  );
 
   Future<void> _equip(PetItem item, PetPackState state) =>
       _run((service) async {
@@ -184,7 +243,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
   }
 
   List<Widget> _store(PetPackState state) => [
-    const Center(child: FinStylePack()),
+    _packWithIndex(),
     const SizedBox(height: 20),
     const Text(
       'Fin Style Pack',
@@ -212,7 +271,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
   ];
 
   List<Widget> _packs(PetPackState state) => [
-    const Center(child: FinStylePack()),
+    _packWithIndex(),
     const SizedBox(height: 20),
     Text(
       '${state.unopened} unopened',
@@ -221,9 +280,17 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
     ),
     const SizedBox(height: 12),
     FilledButton.icon(
-      onPressed: _busy || state.unopened == 0 ? null : () => _open(state),
+      onPressed: _busy || state.unopened == 0 ? null : () => _open(state, 1),
       icon: const Icon(Icons.auto_awesome),
       label: const Text('Open a pack'),
+    ),
+    const SizedBox(height: 8),
+    OutlinedButton.icon(
+      onPressed: _busy || state.unopened == 0
+          ? null
+          : () => _open(state, math.min(state.unopened, 10)),
+      icon: const Icon(Icons.auto_awesome_motion),
+      label: Text('Open max (${math.min(state.unopened, 10)})'),
     ),
     TextButton.icon(
       onPressed: _busy ? null : () => _go(PetSectionTab.shop),
