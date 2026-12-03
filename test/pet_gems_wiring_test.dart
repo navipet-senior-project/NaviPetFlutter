@@ -259,31 +259,5 @@ void main() {
       expect(find.text('40'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
     });
-
-    testWidgets('Shop lists server prices and explains a 409 shortfall', (
-      tester,
-    ) async {
-      final gateway = _Gateway();
-      final state = _AppState(gateway);
-      await state.refreshPoints();
-      await _pump(tester, state, '/pet/shop');
-
-      expect(find.text('Buy 20 gems'), findsOneWidget);
-      expect(find.text('Buy 15 gems'), findsOneWidget);
-      gateway.balance = 12; // the app's 40 is stale
-
-      await tester.tap(find.byKey(const ValueKey('shop-csulb_tee')));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text(
-          'Could not buy CSULB Tee: Not enough gems (8 more gems needed)',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Need 8 more gems'), findsOneWidget);
-      expect(find.text('Buy 15 gems'), findsNothing);
-      expect(find.text('Need 3 more gems'), findsOneWidget);
-    });
   });
 }

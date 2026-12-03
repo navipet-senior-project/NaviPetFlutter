@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../theme/app_theme.dart';
 
-enum PetSectionTab { home, pack, shop, quests }
+enum PetSectionTab { home, pack, shop, quests, customize }
 
 String petSectionLocation(PetSectionTab tab, String? returnTo) {
   final path = switch (tab) {
@@ -11,6 +11,7 @@ String petSectionLocation(PetSectionTab tab, String? returnTo) {
     PetSectionTab.pack => '/pet/pack',
     PetSectionTab.shop => '/pet/shop',
     PetSectionTab.quests => '/pet/quests',
+    PetSectionTab.customize => '/pet/customize',
   };
   if (returnTo != '/map' && returnTo != '/checklist') return path;
   return Uri(path: path, queryParameters: {'from': returnTo}).toString();
@@ -97,6 +98,7 @@ class PetSectionSideNavigation extends StatelessWidget {
   static const _tabs = [
     (PetSectionTab.pack, 'Pack', Icons.backpack_outlined),
     (PetSectionTab.shop, 'Shop', Icons.storefront_outlined),
+    (PetSectionTab.customize, 'Customize', Icons.checkroom_outlined),
   ];
 
   @override

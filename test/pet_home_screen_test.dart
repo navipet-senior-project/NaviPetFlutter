@@ -52,31 +52,20 @@ class _FakeAppState extends AppState {
     List<CourseClass> fakeClasses = const [_inPerson, _online],
     this.busy = false,
     this.error,
-    Set<String> owned = const {},
-    this.equipped,
     this.refreshThrows = false,
-    this.equipThrows = false,
     this.claimResult = TaskClaimResult.claimed,
-    this.gems = 120,
     this.onlineRunning = false,
-  }) : _classes = fakeClasses,
-       owned = {...owned};
+  }) : _classes = fakeClasses;
 
   final List<CourseClass> _classes;
   final bool busy;
   final String? error;
-  final Set<String> owned;
-  String? equipped;
   final bool refreshThrows;
-  final bool equipThrows;
   final TaskClaimResult claimResult;
-  final int gems;
   bool onlineRunning;
   int _durationReads = 0;
 
   int refreshes = 0;
-  final equipCalls = <String>[];
-  final buyCalls = <String>[];
   int claims = 0;
 
   @override
@@ -102,13 +91,7 @@ class _FakeAppState extends AppState {
   String? get classesError => error;
 
   @override
-  int get points => gems;
-
-  @override
-  Set<String> get ownedOutfits => owned;
-
-  @override
-  String? get equippedOutfit => equipped;
+  int get points => 120;
 
   @override
   int completionCountFor(String classId) => classId == '1' ? 7 : 0;
@@ -151,21 +134,6 @@ class _FakeAppState extends AppState {
   Future<void> refreshClasses() async {
     refreshes++;
     if (refreshThrows) throw Exception('offline');
-  }
-
-  @override
-  Future<void> equipOutfit(String outfitId) async {
-    equipCalls.add(outfitId);
-    if (equipThrows) throw Exception('offline');
-    equipped = outfitId;
-    notifyListeners();
-  }
-
-  @override
-  Future<void> buyOutfit(String outfitId) async {
-    buyCalls.add(outfitId);
-    owned.add(outfitId);
-    notifyListeners();
   }
 
   @override
@@ -528,88 +496,6 @@ void main() {
     expect(find.text('Open Calendar'), findsNothing);
   });
 
-  testWidgets('Pack previews, resets, and equips owned outfits only', (
-    tester,
-  ) async {
-    final state = _FakeAppState(
-      owned: {'grad_cap', 'shades'},
-      equipped: 'shades',
-    );
-    await _pump(
-      tester,
-      state,
-      router: _router(initialLocation: '/pet/pack?from=/checklist'),
-    );
-
-    expect(find.text('Grad Cap'), findsOneWidget);
-    expect(find.text('Shades'), findsWidgets);
-    expect(find.text('CSULB Tee'), findsNothing);
-    await tester.tap(find.text('Grad Cap'));
-    await tester.pumpAndSettle();
-    expect(find.text('Previewing · not saved'), findsOneWidget);
-    // Only the grid card names the outfit; no label crosses the pedestal.
-    expect(find.text('Grad Cap'), findsOneWidget);
-    expect(find.text('Wear Grad Cap'), findsOneWidget);
-    await tester.tap(find.text('Wear Grad Cap'));
-    await tester.pumpAndSettle();
-    expect(state.equipCalls, ['grad_cap']);
-    expect(state.buyCalls, isEmpty);
-  });
-
-  testWidgets('Shop verifies purchase and leaves equip to Pack', (
-    tester,
-  ) async {
-    final state = _FakeAppState();
-    await _pump(
-      tester,
-      state,
-      router: _router(initialLocation: '/pet/shop?from=/map'),
-    );
-
-    // The stage label sits under Elbee, not across the feet.
-    expect(
-      tester.getRect(find.byKey(const ValueKey('shop-stage-elbee'))).bottom,
-      lessThanOrEqualTo(tester.getRect(find.text('Elbee · No outfit')).top),
-    );
-
-    await tester.tap(find.byKey(const ValueKey('shop-shades')));
-    await tester.pumpAndSettle();
-    expect(state.buyCalls, ['shades']);
-    expect(state.equipCalls, isEmpty);
-    expect(find.text('Shades added to your Pack.'), findsOneWidget);
-  });
-
-  testWidgets('Pack reports failed equip without changing inventory', (
-    tester,
-  ) async {
-    final state = _FakeAppState(owned: {'grad_cap'}, equipThrows: true);
-    await _pump(tester, state, router: _router(initialLocation: '/pet/pack'));
-
-    await tester.tap(find.text('Grad Cap'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Wear Grad Cap'));
-    await tester.pumpAndSettle();
-    expect(state.equipCalls, ['grad_cap']);
-    expect(state.buyCalls, isEmpty);
-    expect(find.textContaining('Could not wear Grad Cap'), findsOneWidget);
-  });
-
-  testWidgets('Shop disables unaffordable outfits', (tester) async {
-    await _pump(
-      tester,
-      _FakeAppState(gems: 5),
-      router: _router(initialLocation: '/pet/shop'),
-    );
-
-    expect(find.text('Need 10 more gems'), findsOneWidget);
-    expect(
-      tester
-          .widget<FilledButton>(find.byKey(const ValueKey('shop-shades')))
-          .onPressed,
-      isNull,
-    );
-  });
-
   testWidgets('Pet back returns to the main tab and nav switches sections', (
     tester,
   ) async {
@@ -660,7 +546,7 @@ void main() {
     for (final location in ['/pet', '/pet/pack', '/pet/shop', '/pet/quests']) {
       await _pump(
         tester,
-        _FakeAppState(owned: {'grad_cap'}),
+        _FakeAppState(),
         router: _router(initialLocation: '$location?from=/checklist'),
         size: const Size(320, 568),
         textScale: 2,
@@ -682,7 +568,7 @@ void main() {
         for (final tab in ['', '/pack', '/shop', '/quests']) {
           await _pump(
             tester,
-            _FakeAppState(owned: {'grad_cap'}),
+            _FakeAppState(),
             router: _router(initialLocation: '/pet$tab?from=/checklist'),
             size: size,
             textScale: scale,

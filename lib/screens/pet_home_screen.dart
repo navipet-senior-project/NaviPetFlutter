@@ -14,7 +14,7 @@ import '../widgets/class_detail_sheet.dart';
 import '../widgets/elbee_sheet.dart';
 import '../widgets/pet_section_navigation.dart';
 import '../widgets/bottom_nav_bar.dart';
-import 'pet_customization_screen.dart';
+import '../widgets/pet_outfit_layers.dart';
 
 class PetHomeScreen extends StatefulWidget {
   const PetHomeScreen({super.key});
@@ -142,7 +142,7 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
                         child: _messageBubble(message),
                       ),
                       const SizedBox(height: 8),
-                      _mascot(state.equippedOutfit, compact: compact),
+                      _mascot(compact: compact),
                     ],
                   ),
                 ),
@@ -286,41 +286,22 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
     ],
   );
 
-  Widget _mascot(String? outfitId, {required bool compact}) {
-    final outfit = visiblePetOutfits(
-      context.read<AppState>(),
-    ).where((item) => item.id == outfitId).firstOrNull;
-    final hasCustomArt = outfitId == 'grad_cap' || outfitId == 'csulb_tee';
+  Widget _mascot({required bool compact}) {
+    final height = compact ? 150.0 : 184.0;
     return Semantics(
       button: true,
-      label: outfit == null
-          ? 'Elbee the shark'
-          : 'Elbee the shark, wearing ${outfit.label}',
+      label: 'Elbee the shark',
       hint: 'Tap to refresh gems',
       child: GestureDetector(
         onTap: () => context.read<AppState>().refreshPoints(),
-        child: SizedBox(
+        child: SizedBox.square(
           key: const ValueKey('pet-mascot'),
-          height: compact ? 150 : 184,
+          dimension: height,
           child: Stack(
-            alignment: Alignment.center,
+            fit: StackFit.expand,
             children: [
-              Image.asset(
-                petImageFor(outfitId),
-                height: compact ? 150 : 184,
-                fit: BoxFit.contain,
-                excludeFromSemantics: true,
-              ),
-              if (outfit != null && !hasCustomArt)
-                Positioned(
-                  right: 6,
-                  bottom: 6,
-                  child: CircleAvatar(
-                    radius: 18,
-                    backgroundColor: AppColors.yellow,
-                    child: Icon(outfit.icon, color: AppColors.petInk, size: 19),
-                  ),
-                ),
+              _BlinkingPet(height: height),
+              const PetHomeOutfit(),
             ],
           ),
         ),
@@ -659,6 +640,57 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
           ),
         ),
       );
+}
+
+class _BlinkingPet extends StatefulWidget {
+  const _BlinkingPet({required this.height});
+  final double height;
+
+  @override
+  State<_BlinkingPet> createState() => _BlinkingPetState();
+}
+
+class _BlinkingPetState extends State<_BlinkingPet> {
+  Timer? _timer;
+  bool _closed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleBlink();
+  }
+
+  void _scheduleBlink() {
+    _timer = Timer(const Duration(seconds: 4), () {
+      if (!mounted) return;
+      setState(() => _closed = true);
+      _timer = Timer(const Duration(milliseconds: 150), () {
+        if (!mounted) return;
+        setState(() => _closed = false);
+        _scheduleBlink();
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: const Duration(milliseconds: 80),
+    child: Image.asset(
+      _closed
+          ? 'assets/images/navipet-blink.png'
+          : 'assets/images/navipet-open.png',
+      key: ValueKey(_closed),
+      height: widget.height,
+      fit: BoxFit.contain,
+      excludeFromSemantics: true,
+    ),
+  );
 }
 
 /// The rug Elbee stands on. Shared by the painter and the mascot anchor.

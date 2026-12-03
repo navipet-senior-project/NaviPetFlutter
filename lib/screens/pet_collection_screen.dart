@@ -1,0 +1,311 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../data/app_state.dart';
+import '../data/pet_item_catalog.dart';
+import '../data/pet_pack_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/bottom_nav_bar.dart';
+import '../widgets/pet_outfit_layers.dart';
+import '../widgets/pet_section_navigation.dart';
+import 'pet_pack_reveal.dart';
+
+enum PetCollectionPage { store, packs, wardrobe }
+
+class PetCollectionScreen extends StatefulWidget {
+  const PetCollectionScreen(this.page, {super.key, this.service});
+
+  final PetCollectionPage page;
+  final PetPackService? service;
+
+  @override
+  State<PetCollectionScreen> createState() => _PetCollectionScreenState();
+}
+
+class _PetCollectionScreenState extends State<PetCollectionScreen> {
+  static const packPrice = 20;
+  late final _service = widget.service ?? HttpPetPackService.current();
+  PetPackState? _state;
+  PetItemCategory _category = PetItemCategory.hats;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _run(Future<void> Function(PetPackService) action) async {
+    final service = _service;
+    if (_busy || service == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await action(service);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = error is PackProblem
+              ? error.message
+              : 'Could not reach your collection. Refresh to try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _load() => _run((service) async {
+    final state = await service.load();
+    if (mounted) setState(() => _state = state);
+  });
+
+  Future<void> _buy(int quantity) => _run((service) async {
+    final app = context.read<AppState?>();
+    final userId = app?.activeUser?.id;
+    final state = await service.buy(quantity);
+    if (userId != null) app?.applyPackPurchaseBalance(userId, state.balance);
+    if (!mounted) return;
+    setState(() => _state = state);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          quantity == 1
+              ? '1 pack added to My Packs'
+              : '$quantity packs added to My Packs',
+        ),
+      ),
+    );
+  });
+
+  Future<void> _open(PetPackState state) => _run((service) async {
+    final reward = await service.open();
+    if (!mounted) return;
+    setState(
+      () => _state = PetPackState(state.balance, reward.unopened, {
+        ...state.owned,
+        reward.item.id,
+      }, state.equipped),
+    );
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => PetPackReveal(reward: reward),
+      ),
+    );
+  });
+
+  Future<void> _equip(PetItem item, PetPackState state) =>
+      _run((service) async {
+        final equipped = {...state.equipped};
+        final wearing = equipped[item.category] != item.id;
+        await service.equip(item, wearing: wearing);
+        if (wearing) {
+          equipped[item.category] = item.id;
+        } else {
+          equipped.remove(item.category);
+        }
+        if (mounted) {
+          setState(
+            () => _state = PetPackState(
+              state.balance,
+              state.unopened,
+              state.owned,
+              equipped,
+            ),
+          );
+        }
+      });
+
+  void _go(PetSectionTab tab) {
+    final from = GoRouterState.of(context).uri.queryParameters['from'];
+    context.go(petSectionLocation(tab, from));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = _state;
+    final title = switch (widget.page) {
+      PetCollectionPage.store => 'Pet Store',
+      PetCollectionPage.packs => 'My Packs',
+      PetCollectionPage.wardrobe => 'Customize',
+    };
+    return Scaffold(
+      backgroundColor: AppColors.screenBg,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            PetSectionHeader(
+              title: title,
+              trailing: state == null
+                  ? null
+                  : Chip(
+                      avatar: const Icon(Icons.diamond_outlined, size: 18),
+                      label: Text('${state.balance} gems'),
+                    ),
+            ),
+            if (_busy) const LinearProgressIndicator(),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+                children: [
+                  if (_error != null)
+                    ListTile(
+                      title: Text(_error!),
+                      trailing: TextButton(
+                        onPressed: _busy ? null : _load,
+                        child: const Text('Refresh'),
+                      ),
+                    ),
+                  if (_service == null)
+                    const Text('Sign in to access pet packs and outfits.'),
+                  if (state != null)
+                    ...switch (widget.page) {
+                      PetCollectionPage.store => _store(state),
+                      PetCollectionPage.packs => _packs(state),
+                      PetCollectionPage.wardrobe => _wardrobe(state),
+                    },
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: const NaviBottomNav(active: NaviTab.pets),
+    );
+  }
+
+  List<Widget> _store(PetPackState state) => [
+    const Center(child: FinStylePack()),
+    const SizedBox(height: 20),
+    const Text(
+      'Fin Style Pack',
+      style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900),
+    ),
+    const Text(
+      'One random cosmetic per pack. All nine items have equal odds. Duplicates are possible.',
+    ),
+    const SizedBox(height: 12),
+    for (final quantity in [1, 5, 10])
+      Card(
+        child: ListTile(
+          title: Text(quantity == 1 ? '1 pack' : '$quantity packs'),
+          trailing: FilledButton(
+            onPressed: _busy || state.balance < quantity * packPrice
+                ? null
+                : () => _buy(quantity),
+            child: Text('${quantity * packPrice} gems'),
+          ),
+        ),
+      ),
+    TextButton.icon(
+      onPressed: _busy ? null : () => _go(PetSectionTab.pack),
+      icon: const Icon(Icons.backpack_outlined),
+      label: Text('My Packs (${state.unopened})'),
+    ),
+  ];
+
+  List<Widget> _packs(PetPackState state) => [
+    const Center(child: FinStylePack()),
+    const SizedBox(height: 20),
+    Text(
+      '${state.unopened} unopened',
+      textAlign: TextAlign.center,
+      style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900),
+    ),
+    const SizedBox(height: 12),
+    FilledButton.icon(
+      onPressed: _busy || state.unopened == 0 ? null : () => _open(state),
+      icon: const Icon(Icons.auto_awesome),
+      label: const Text('Open a pack'),
+    ),
+    TextButton.icon(
+      onPressed: _busy ? null : () => _go(PetSectionTab.shop),
+      icon: const Icon(Icons.storefront_outlined),
+      label: const Text('Visit the store'),
+    ),
+    TextButton.icon(
+      onPressed: _busy ? null : () => _go(PetSectionTab.customize),
+      icon: const Icon(Icons.checkroom),
+      label: const Text('Customize'),
+    ),
+  ];
+
+  List<Widget> _wardrobe(PetPackState state) => [
+    Center(
+      child: SizedBox.square(
+        dimension: 208,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              'assets/images/navipet-open.png',
+              excludeFromSemantics: true,
+            ),
+            ...petOutfitLayers(state.equipped.values),
+          ],
+        ),
+      ),
+    ),
+    const SizedBox(height: 12),
+    Wrap(
+      spacing: 8,
+      children: [
+        for (final category in PetItemCategory.values)
+          ChoiceChip(
+            label: Text(switch (category) {
+              PetItemCategory.hats => 'Hats',
+              PetItemCategory.clothes => 'Clothes',
+              PetItemCategory.accessories => 'Accessories',
+            }),
+            selected: _category == category,
+            onSelected: (_) => setState(() => _category = category),
+          ),
+      ],
+    ),
+    const SizedBox(height: 8),
+    for (final item in [...petItemCatalog, ...legacyWardrobeItems].where(
+      (item) =>
+          item.category == _category &&
+          (!legacyWardrobeItems.contains(item) ||
+              state.owned.contains(item.id)),
+    ))
+      Card(
+        child: ListTile(
+          leading: SizedBox.square(
+            dimension: 52,
+            child: PetItemArt(item: item),
+          ),
+          title: Text(item.name),
+          subtitle: Text(
+            !state.owned.contains(item.id)
+                ? 'Find in packs'
+                : state.equipped[item.category] == item.id
+                ? 'Wearing'
+                : 'Owned',
+          ),
+          trailing: state.owned.contains(item.id)
+              ? TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () {
+                          HapticFeedback.selectionClick();
+                          _equip(item, state);
+                        },
+                  child: Text(
+                    state.equipped[item.category] == item.id
+                        ? 'Remove'
+                        : 'Wear',
+                  ),
+                )
+              : const Icon(Icons.lock_outline),
+        ),
+      ),
+  ];
+}

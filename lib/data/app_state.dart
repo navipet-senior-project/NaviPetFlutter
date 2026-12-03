@@ -148,6 +148,16 @@ class AppState extends ChangeNotifier {
   List<PetCostume> get costumes => List.unmodifiable(_costumes);
   bool get hasPetBackend => _petGemsGateway != null;
 
+  void applyPackPurchaseBalance(String userId, int balance) {
+    if (activeUser?.id != userId) return;
+    _petRefreshId++;
+    _points = balance;
+    _petLoaded = true;
+    _petBusy = false;
+    _petError = null;
+    notifyListeners();
+  }
+
   /// Loads the live wallet and catalogue, and claims the daily login reward.
   /// The wallet load must not depend on the optional reward service.
   Future<void> claimDailyLoginGems() async {
