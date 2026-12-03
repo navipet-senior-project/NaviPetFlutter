@@ -54,7 +54,6 @@ class _FakeAppState extends AppState {
     this.error,
     this.refreshThrows = false,
     this.claimResult = TaskClaimResult.claimed,
-    this.gems = 120,
     this.onlineRunning = false,
   }) : _classes = fakeClasses;
 
@@ -63,7 +62,6 @@ class _FakeAppState extends AppState {
   final String? error;
   final bool refreshThrows;
   final TaskClaimResult claimResult;
-  final int gems;
   bool onlineRunning;
   int _durationReads = 0;
 
@@ -93,7 +91,7 @@ class _FakeAppState extends AppState {
   String? get classesError => error;
 
   @override
-  int get points => gems;
+  int get points => 120;
 
   @override
   int completionCountFor(String classId) => classId == '1' ? 7 : 0;
