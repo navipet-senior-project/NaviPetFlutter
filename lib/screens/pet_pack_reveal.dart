@@ -9,68 +9,28 @@ import '../data/pet_pack_service.dart';
 const _deepBlue = Color(0xFF101C40);
 const _gold = Color(0xFFFFDA78);
 
+Color rarityGlow(PetRarity rarity) => switch (rarity) {
+  PetRarity.common => Colors.white,
+  PetRarity.uncommon => const Color(0xFF62E88B),
+  PetRarity.rare => const Color(0xFF55A8FF),
+  PetRarity.epic => const Color(0xFFB478FF),
+  PetRarity.legendary => const Color(0xFFFFD24A),
+};
+
 class FinStylePack extends StatelessWidget {
   const FinStylePack({super.key});
 
+  static const width = 164.0;
+  static const height = 246.0;
+
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 178,
-    height: 226,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: _gold, width: 2),
-        borderRadius: BorderRadius.circular(12),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF4D35A0), Color(0xFF1C568A), _deepBlue],
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x55332869),
-            blurRadius: 16,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          const Positioned(
-            top: 24,
-            child: Icon(Icons.auto_awesome, color: _gold),
-          ),
-          Image.asset(
-            'assets/images/navipet-open.png',
-            width: 132,
-            excludeFromSemantics: true,
-          ),
-          const Positioned(
-            bottom: 23,
-            child: Text(
-              'FIN STYLE',
-              style: TextStyle(
-                color: _gold,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 3,
-              ),
-            ),
-          ),
-          const Positioned(
-            top: 9,
-            left: 6,
-            right: 6,
-            child: Divider(color: _gold, height: 1),
-          ),
-          const Positioned(
-            bottom: 9,
-            left: 6,
-            right: 6,
-            child: Divider(color: _gold, height: 1),
-          ),
-        ],
-      ),
-    ),
+  Widget build(BuildContext context) => Image.asset(
+    'assets/images/csulb-golden-shark-pack.png',
+    width: width,
+    height: height,
+    fit: BoxFit.contain,
+    cacheWidth: 640,
+    excludeFromSemantics: true,
   );
 }
 
@@ -101,8 +61,8 @@ class PetItemArt extends StatelessWidget {
 }
 
 class PetPackReveal extends StatefulWidget {
-  const PetPackReveal({super.key, required this.reward});
-  final PackReward reward;
+  const PetPackReveal({super.key, required this.opening});
+  final PackOpening opening;
 
   @override
   State<PetPackReveal> createState() => _PetPackRevealState();
@@ -120,7 +80,10 @@ class _PetPackRevealState extends State<PetPackReveal> {
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final reward = widget.reward;
+    final opening = widget.opening;
+    final rarest = opening.rewards.reduce(
+      (a, b) => a.item.rarity.index >= b.item.rarity.index ? a : b,
+    );
     return Scaffold(
       appBar: AppBar(
         backgroundColor: _deepBlue,
@@ -178,11 +141,25 @@ class _PetPackRevealState extends State<PetPackReveal> {
                           );
                         },
                         child: switch (_step) {
-                          0 => const FinStylePack(key: ValueKey(0)),
+                          0 => Stack(
+                            key: const ValueKey(0),
+                            alignment: Alignment.center,
+                            children: [
+                              const FinStylePack(),
+                              if (opening.rewards.length > 1)
+                                Positioned(
+                                  bottom: 24,
+                                  right: 24,
+                                  child: Chip(
+                                    label: Text('×${opening.rewards.length}'),
+                                  ),
+                                ),
+                            ],
+                          ),
                           1 => const _RewardCard(key: ValueKey(1)),
                           _ => _RewardCard(
                             key: const ValueKey(2),
-                            reward: reward,
+                            reward: rarest,
                           ),
                         },
                       ),
@@ -192,14 +169,42 @@ class _PetPackRevealState extends State<PetPackReveal> {
                 const SizedBox(height: 20),
                 if (_step == 2)
                   Text(
-                    reward.duplicate
-                        ? 'Already in your wardrobe'
-                        : 'Added to your wardrobe',
+                    opening.rewards.length == 1
+                        ? rarest.duplicate
+                              ? 'Already in your wardrobe · +${rarest.refund} gems'
+                              : 'Added to your wardrobe'
+                        : '${opening.rewards.length} packs opened · ${opening.rarest.name.toUpperCase()} best pull',
                     style: const TextStyle(
                       color: _gold,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
+                if (_step == 2 && opening.rewards.length > 1) ...[
+                  const SizedBox(height: 12),
+                  for (final reward in opening.rewards)
+                    ListTile(
+                      dense: true,
+                      leading: SizedBox.square(
+                        dimension: 42,
+                        child: PetItemArt(item: reward.item),
+                      ),
+                      title: Text(reward.item.name),
+                      subtitle: Text(reward.item.rarity.name.toUpperCase()),
+                      trailing: reward.duplicate
+                          ? Text('+${reward.refund} gems')
+                          : const Icon(Icons.check, color: Colors.white),
+                      textColor: Colors.white,
+                      iconColor: Colors.white,
+                    ),
+                  if (opening.totalRefund > 0)
+                    Text(
+                      '${opening.totalRefund} gems refunded for duplicates',
+                      style: const TextStyle(
+                        color: _gold,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                ],
                 const SizedBox(height: 14),
                 FilledButton(
                   onPressed: _step == 2
@@ -228,8 +233,8 @@ class _TornPack extends StatelessWidget {
   Widget build(BuildContext context) => Opacity(
     opacity: 1 - progress,
     child: SizedBox(
-      width: 178,
-      height: 226,
+      width: FinStylePack.width,
+      height: FinStylePack.height,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -263,8 +268,8 @@ class _PackSection extends CustomClipper<Rect> {
 
   @override
   Rect getClip(Size size) => top
-      ? Rect.fromLTRB(0, 0, size.width, 32)
-      : Rect.fromLTRB(0, 32, size.width, size.height);
+      ? Rect.fromLTRB(0, 0, size.width, 19)
+      : Rect.fromLTRB(0, 19, size.width, size.height);
 
   @override
   bool shouldReclip(_PackSection oldClipper) => oldClipper.top != top;
@@ -277,21 +282,37 @@ class _RewardCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final item = reward?.item;
-    return Container(
-      width: 216,
-      height: 298,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        border: Border.all(color: _gold, width: 4),
-        borderRadius: BorderRadius.circular(18),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: item == null
-              ? const [Color(0xFF46328D), _deepBlue]
-              : const [Color(0xFFFFF3CF), Color(0xFFC5F4FA), Color(0xFFE5D6FF)],
+    final glow = item == null ? _gold : rarityGlow(item.rarity);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 850),
+      builder: (context, strength, child) => Container(
+        width: 216,
+        height: 298,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          border: Border.all(color: glow, width: 4),
+          borderRadius: BorderRadius.circular(18),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: item == null
+                ? const [Color(0xFF46328D), _deepBlue]
+                : const [
+                    Color(0xFFFFF3CF),
+                    Color(0xFFC5F4FA),
+                    Color(0xFFE5D6FF),
+                  ],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: glow.withValues(alpha: .25 + strength * .5),
+              blurRadius: 14 + strength * 26,
+              spreadRadius: strength * 7,
+            ),
+          ],
         ),
-        boxShadow: const [BoxShadow(color: Color(0x887E73CD), blurRadius: 25)],
+        child: child,
       ),
       child: item == null
           ? const Icon(Icons.waves_rounded, size: 90, color: _gold)

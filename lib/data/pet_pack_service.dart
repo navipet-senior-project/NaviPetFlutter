@@ -20,26 +20,45 @@ class PetPackState {
 }
 
 class PackReward {
-  const PackReward(this.item, this.duplicate, this.unopened);
+  const PackReward(this.item, this.duplicate, this.refund);
 
   final PetItem item;
   final bool duplicate;
+  final int refund;
+}
+
+class PackOpening {
+  const PackOpening(this.rewards, this.balance, this.unopened);
+
+  final List<PackReward> rewards;
+  final int balance;
   final int unopened;
+
+  PetRarity get rarest => rewards
+      .map((reward) => reward.item.rarity)
+      .reduce((a, b) => a.index > b.index ? a : b);
+
+  int get totalRefund => rewards.fold(0, (sum, reward) => sum + reward.refund);
 }
 
 abstract interface class PetPackService {
   Future<PetPackState> load();
   Future<PetPackState> buy(int quantity);
-  Future<PackReward> open();
+  Future<PackOpening> open(int count);
   Future<void> equip(PetItem item, {required bool wearing});
 }
 
 class HttpPetPackService implements PetPackService {
   HttpPetPackService({
     required String baseUrl,
+    required String supabaseUrl,
+    required String supabasePublishableKey,
     required AuthTokenProvider auth,
     http.Client? client,
   }) : _baseUrl = baseUrl.replaceFirst(RegExp(r'/+$'), ''),
+       _supabaseUrl = supabaseUrl.replaceFirst(RegExp(r'/+$'), ''),
+       // ignore: prefer_initializing_formals
+       _supabasePublishableKey = supabasePublishableKey,
        // Keep the public constructor arguments named without exposing the fields.
        // ignore: prefer_initializing_formals
        _auth = auth,
@@ -47,6 +66,8 @@ class HttpPetPackService implements PetPackService {
        _client = client;
 
   final String _baseUrl;
+  final String _supabaseUrl;
+  final String _supabasePublishableKey;
   final AuthTokenProvider _auth;
   final http.Client? _client;
   static final wardrobeChanges = ValueNotifier(0);
@@ -64,6 +85,8 @@ class HttpPetPackService implements PetPackService {
     if (auth.currentSession == null) return null;
     return HttpPetPackService(
       baseUrl: baseUrl,
+      supabaseUrl: AppConfig.supabaseUrl,
+      supabasePublishableKey: AppConfig.supabasePublishableKey,
       auth: SupabaseAuthTokenProvider(auth),
     );
   }
@@ -105,13 +128,55 @@ class HttpPetPackService implements PetPackService {
   }
 
   @override
-  Future<PackReward> open() async {
-    final result = await _request('POST', '/pet/packs/open');
-    return PackReward(
-      petItemCatalog.firstWhere((item) => item.id == result['item']),
-      result['duplicate'] as bool,
-      result['unopened'] as int,
+  Future<PackOpening> open(int count) async {
+    if (count < 1 || count > 10) {
+      throw const PackProblem('Open between 1 and 10 packs at a time.');
+    }
+    final result = await _request(
+      'POST',
+      '/rest/v1/rpc/open_pet_packs_v3',
+      body: {'p_quantity': count},
+      useSupabase: true,
     );
+    if (result['status'] == 'insufficient') {
+      throw const PackProblem(
+        'Not enough unopened packs. Refresh to update your count.',
+      );
+    }
+    const invalidResponse = PackProblem(
+      'Could not read your pack results. Refresh to check your collection.',
+    );
+    if (result case {
+      'status': 'ok',
+      'rewards': final List rewards,
+      'balance': final int balance,
+      'unopened': final int unopened,
+    } when rewards.length == count) {
+      return PackOpening(
+        [
+          for (final reward in rewards)
+            if (reward case {
+              'item': final String id,
+              'rarity': final String rarity,
+              'duplicate': final bool duplicate,
+              'refund': final int refund,
+            })
+              PackReward(
+                petItemCatalog.firstWhere(
+                  (item) => item.id == id && item.rarity.name == rarity,
+                  orElse: () => throw invalidResponse,
+                ),
+                duplicate,
+                refund,
+              )
+            else
+              throw invalidResponse,
+        ],
+        balance,
+        unopened,
+      );
+    }
+    throw invalidResponse;
   }
 
   @override
@@ -135,6 +200,7 @@ class HttpPetPackService implements PetPackService {
     String method,
     String path, {
     Map<String, dynamic>? body,
+    bool useSupabase = false,
   }) async {
     final client = _client ?? http.Client();
     try {
@@ -143,10 +209,12 @@ class HttpPetPackService implements PetPackService {
         if (token == null || token.isEmpty) {
           throw const PackProblem('Sign in to use pet packs.');
         }
-        final request = http.Request(method, Uri.parse('$_baseUrl$path'))
+        final baseUrl = useSupabase ? _supabaseUrl : _baseUrl;
+        final request = http.Request(method, Uri.parse('$baseUrl$path'))
           ..headers.addAll({
             'Accept': 'application/json',
             'Authorization': 'Bearer $token',
+            if (useSupabase) 'apikey': _supabasePublishableKey,
             if (body != null) 'Content-Type': 'application/json',
           });
         if (body != null) request.body = jsonEncode(body);
@@ -164,6 +232,11 @@ class HttpPetPackService implements PetPackService {
       if (response.statusCode == 204) return const {};
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       if (response.statusCode >= 200 && response.statusCode < 300) return data;
+      if (useSupabase) {
+        throw const PackProblem(
+          'Could not open packs. Refresh to check your collection.',
+        );
+      }
       final error = data['error'];
       if (error is Map) {
         if (error['shortfall'] case final int shortfall) {

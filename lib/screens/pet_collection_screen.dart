@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -83,22 +85,79 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
     );
   });
 
-  Future<void> _open(PetPackState state) => _run((service) async {
-    final reward = await service.open();
+  Future<void> _open(PetPackState state, int count) => _run((service) async {
+    final opening = await service.open(count);
     if (!mounted) return;
+    final app = context.read<AppState?>();
+    final userId = app?.activeUser?.id;
+    if (userId != null) app?.applyPackPurchaseBalance(userId, opening.balance);
     setState(
-      () => _state = PetPackState(state.balance, reward.unopened, {
+      () => _state = PetPackState(opening.balance, opening.unopened, {
         ...state.owned,
-        reward.item.id,
+        for (final reward in opening.rewards) reward.item.id,
       }, state.equipped),
     );
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => PetPackReveal(reward: reward),
+        builder: (_) => PetPackReveal(opening: opening),
       ),
     );
   });
+
+  void _showIndex() => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (context) => SafeArea(
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * .75,
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const Text(
+              'Pack Index',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Each pack gives one random item. Chances are per pack.',
+            ),
+            for (final rarity in PetRarity.values) ...[
+              const SizedBox(height: 18),
+              Text(
+                '${rarity.name.toUpperCase()} · ${(rarity.chance * 100).toStringAsFixed(2)}% · ${rarity.duplicateRefund} gems back for duplicates',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              for (final item in petItemCatalog.where(
+                (item) => item.rarity == rarity,
+              ))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: SizedBox.square(
+                    dimension: 52,
+                    child: PetItemArt(item: item),
+                  ),
+                  title: Text(item.name),
+                ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _packWithIndex() => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      const SizedBox(width: 48),
+      const FinStylePack(),
+      IconButton(
+        tooltip: 'Pack Index',
+        onPressed: _showIndex,
+        icon: const Icon(Icons.menu_book_outlined),
+      ),
+    ],
+  );
 
   Future<void> _equip(PetItem item, PetPackState state) =>
       _run((service) async {
@@ -136,7 +195,9 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
       PetCollectionPage.wardrobe => 'Customize',
     };
     return Scaffold(
-      backgroundColor: AppColors.screenBg,
+      backgroundColor: widget.page == PetCollectionPage.wardrobe
+          ? const Color(0xFFE1EBF4)
+          : AppColors.screenBg,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -182,15 +243,13 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
   }
 
   List<Widget> _store(PetPackState state) => [
-    const Center(child: FinStylePack()),
+    _packWithIndex(),
     const SizedBox(height: 20),
     const Text(
       'Fin Style Pack',
       style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900),
     ),
-    const Text(
-      'One random cosmetic per pack. All nine items have equal odds. Duplicates are possible.',
-    ),
+    const Text('One random cosmetic per pack. Duplicates are possible.'),
     const SizedBox(height: 12),
     for (final quantity in [1, 5, 10])
       Card(
@@ -212,7 +271,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
   ];
 
   List<Widget> _packs(PetPackState state) => [
-    const Center(child: FinStylePack()),
+    _packWithIndex(),
     const SizedBox(height: 20),
     Text(
       '${state.unopened} unopened',
@@ -221,9 +280,17 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
     ),
     const SizedBox(height: 12),
     FilledButton.icon(
-      onPressed: _busy || state.unopened == 0 ? null : () => _open(state),
+      onPressed: _busy || state.unopened == 0 ? null : () => _open(state, 1),
       icon: const Icon(Icons.auto_awesome),
       label: const Text('Open a pack'),
+    ),
+    const SizedBox(height: 8),
+    OutlinedButton.icon(
+      onPressed: _busy || state.unopened == 0
+          ? null
+          : () => _open(state, math.min(state.unopened, 10)),
+      icon: const Icon(Icons.auto_awesome_motion),
+      label: Text('Open max (${math.min(state.unopened, 10)})'),
     ),
     TextButton.icon(
       onPressed: _busy ? null : () => _go(PetSectionTab.shop),
@@ -238,17 +305,43 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
   ];
 
   List<Widget> _wardrobe(PetPackState state) => [
-    Center(
-      child: SizedBox.square(
-        dimension: 208,
+    ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: SizedBox(
+        height: 252,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset(
-              'assets/images/navipet-open.png',
-              excludeFromSemantics: true,
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(0, -1.2),
+                  radius: 1.45,
+                  colors: [
+                    Color(0xFF3F8D9F),
+                    Color(0xFF113455),
+                    Color(0xFF050F27),
+                  ],
+                  stops: [0, .42, 1],
+                ),
+              ),
             ),
-            ...petOutfitLayers(state.equipped.values),
+            const CustomPaint(painter: _DeepSeaPainter()),
+            Center(
+              child: SizedBox.square(
+                dimension: 208,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.asset(
+                      'assets/images/navipet-open.png',
+                      excludeFromSemantics: true,
+                    ),
+                    ...petOutfitLayers(state.equipped.values),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -270,12 +363,9 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
       ],
     ),
     const SizedBox(height: 8),
-    for (final item in [...petItemCatalog, ...legacyWardrobeItems].where(
-      (item) =>
-          item.category == _category &&
-          (!legacyWardrobeItems.contains(item) ||
-              state.owned.contains(item.id)),
-    ))
+    for (final item in _wardrobeItems(
+      state,
+    ).where((item) => item.category == _category))
       Card(
         child: ListTile(
           leading: SizedBox.square(
@@ -308,4 +398,61 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
         ),
       ),
   ];
+
+  Iterable<PetItem> _wardrobeItems(PetPackState state) sync* {
+    final legacyCap =
+        state.owned.contains('grad_cap') &&
+        (!state.owned.contains('graduation_cap') ||
+            state.equipped[PetItemCategory.hats] == 'grad_cap');
+    for (final item in petItemCatalog) {
+      if (item.id != 'graduation_cap' || !legacyCap) yield item;
+    }
+    for (final item in legacyWardrobeItems) {
+      if (item.id == 'grad_cap' ? legacyCap : state.owned.contains(item.id)) {
+        yield item;
+      }
+    }
+  }
+}
+
+class _DeepSeaPainter extends CustomPainter {
+  const _DeepSeaPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final light = Paint()..color = const Color(0x168CF2FF);
+    for (final (start, end) in [(.30, .03), (.49, .27), (.66, .82)]) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(size.width * start, 0)
+          ..lineTo(size.width * (start + .035), 0)
+          ..lineTo(size.width * (end + .13), size.height)
+          ..lineTo(size.width * end, size.height)
+          ..close(),
+        light,
+      );
+    }
+    final bubble = Paint()
+      ..color = const Color(0x7290DBF3)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    for (final (x, y, radius) in [
+      (.12, .27, 5.0),
+      (.17, .49, 3.0),
+      (.10, .72, 7.0),
+      (.84, .32, 4.0),
+      (.91, .50, 6.0),
+      (.78, .66, 3.0),
+      (.89, .81, 4.0),
+    ]) {
+      canvas.drawCircle(
+        Offset(size.width * x, size.height * y),
+        radius,
+        bubble,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DeepSeaPainter oldDelegate) => false;
 }

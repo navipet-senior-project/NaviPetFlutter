@@ -279,9 +279,7 @@ void main() {
     expect(find.text('Senior Project'), findsOneWidget);
   });
 
-  testWidgets('Elbee stands on the rug, clear of the HUD and today card', (
-    tester,
-  ) async {
+  testWidgets('Elbee stays clear of the HUD and today card', (tester) async {
     for (final (size, scale) in [
       (const Size(390, 844), 1.0),
       (const Size(375, 667), 1.0),
@@ -291,7 +289,10 @@ void main() {
       final room = tester.getRect(
         find.byWidgetPredicate(
           (w) =>
-              w is CustomPaint && '${w.painter.runtimeType}' == '_RoomPainter',
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  'assets/images/navipet_background.png',
         ),
       );
       final rug = petRugRect(room.size).shift(room.topLeft);
@@ -597,7 +598,9 @@ void main() {
     }
   });
 
-  testWidgets('wall art stays below a two-row HUD', (tester) async {
+  testWidgets('clock and calendar follow the pet layout sketch', (
+    tester,
+  ) async {
     await (FontLoader('Plus Jakarta Sans')..addFont(
           rootBundle.load('assets/fonts/PlusJakartaSans-Variable.ttf'),
         ))
@@ -616,18 +619,33 @@ void main() {
         textScale: scale,
         fontFamily: 'Plus Jakarta Sans',
       );
-      final room = tester.widget<CustomPaint>(
+      final room = tester.getRect(
         find.byWidgetPredicate(
           (w) =>
-              w is CustomPaint && '${w.painter.runtimeType}' == '_RoomPainter',
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  'assets/images/navipet_background.png',
         ),
       );
-      // The painter drops the wall art 12px below this estimate.
+      final clock = tester.getRect(
+        find.byKey(const ValueKey('pet-digital-clock')),
+      );
+      final calendar = tester.getRect(
+        find.byKey(const ValueKey('pet-calendar-shortcut')),
+      );
       expect(
         tester.getRect(find.byKey(const ValueKey('pet-level'))).bottom,
-        lessThanOrEqualTo((room.painter as dynamic).hudBottom as double),
+        lessThan(clock.top),
         reason: '$size x$scale',
       );
+      expect(
+        clock.center.dx,
+        closeTo(room.center.dx, 1),
+        reason: '$size x$scale',
+      );
+      expect(calendar.left, lessThan(room.center.dx), reason: '$size x$scale');
+      expect(calendar.top, greaterThan(clock.top), reason: '$size x$scale');
     }
   });
 }

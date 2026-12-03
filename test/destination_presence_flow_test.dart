@@ -212,7 +212,12 @@ void main() {
     );
     await controller.calculateRoute();
     expect(controller.awaitingPresenceChoice, isTrue);
-    location.reading = reading(harness.hornCoordinate, age: 1);
+    location.reading = LocationReading(
+      availability: LocationAvailability.available,
+      coordinate: harness.hornCoordinate,
+      accuracyMeters: 5,
+      timestamp: DateTime.now().subtract(const Duration(milliseconds: 100)),
+    );
     await controller.refreshPresence();
     expect(controller.awaitingPresenceChoice, isTrue);
     location.reading = reading(harness.hornCoordinate);

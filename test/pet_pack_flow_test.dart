@@ -20,7 +20,7 @@ class _Collection {
   final item = petItemCatalog.firstWhere((item) => item.id == 'graduation_cap');
   int balance = 400;
   int unopened = 0;
-  final owned = <String>{};
+  final owned = <String>{'grad_cap'};
   final equipped = <String, String>{};
   final calls = <String>[];
 
@@ -44,12 +44,29 @@ class _Collection {
         balance -= 20 * quantity;
         unopened += quantity;
         return _json({'balance': balance, 'unopened': unopened});
-      case 'POST /pet/packs/open':
-        unopened--;
+      case 'POST /rest/v1/rpc/open_pet_packs_v3':
+        expect(request.url.host, 'database.example');
+        expect(request.headers['apikey'], 'test-key');
+        final quantity = (jsonDecode(request.body) as Map)['p_quantity'] as int;
+        if (quantity > unopened) return _json({'status': 'insufficient'});
+        final rewards = <Map<String, Object>>[];
+        for (var i = 0; i < quantity; i++) {
+          final duplicate = !owned.add(item.id);
+          final refund = duplicate ? item.rarity.duplicateRefund : 0;
+          balance += refund;
+          rewards.add({
+            'item': item.id,
+            'rarity': item.rarity.name,
+            'duplicate': duplicate,
+            'refund': refund,
+          });
+        }
+        unopened -= quantity;
         return _json({
-          'item': item.id,
+          'status': 'ok',
+          'rewards': rewards,
           'unopened': unopened,
-          'duplicate': !owned.add(item.id),
+          'balance': balance,
         });
       case 'PUT /pet/wardrobe':
         expect(jsonDecode(request.body), {
@@ -70,6 +87,35 @@ class _Collection {
 }
 
 void main() {
+  test(
+    'Opening is capped at ten packs and keeps every duplicate refund',
+    () async {
+      final collection = _Collection()..unopened = 11;
+      final client = MockClient((request) async => collection.respond(request));
+      addTearDown(client.close);
+      final service = HttpPetPackService(
+        baseUrl: 'https://backend.example',
+        supabaseUrl: 'https://database.example',
+        supabasePublishableKey: 'test-key',
+        auth: _Token(),
+        client: client,
+      );
+
+      await expectLater(service.open(11), throwsA(isA<PackProblem>()));
+      final opening = await service.open(10);
+      expect(opening.rewards, hasLength(10));
+      expect(opening.unopened, 1);
+      expect(opening.totalRefund, 36);
+      expect(opening.balance, 436);
+      expect(
+        collection.calls.where(
+          (call) => call == 'POST /rest/v1/rpc/open_pet_packs_v3',
+        ),
+        hasLength(1),
+      );
+    },
+  );
+
   testWidgets('Buy a bundle, reveal a reward and wear it in the wardrobe', (
     tester,
   ) async {
@@ -80,6 +126,8 @@ void main() {
     addTearDown(client.close);
     final service = HttpPetPackService(
       baseUrl: 'https://backend.example',
+      supabaseUrl: 'https://database.example',
+      supabasePublishableKey: 'test-key',
       auth: _Token(),
       client: client,
     );
@@ -107,6 +155,13 @@ void main() {
     expect(find.text('1 pack'), findsOneWidget);
     expect(find.text('5 packs'), findsOneWidget);
     expect(find.text('10 packs'), findsOneWidget);
+    await tester.tap(find.byTooltip('Pack Index'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pack Index'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^COMMON ·')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^UNCOMMON ·')), findsOneWidget);
+    await tester.tapAt(const Offset(10, 100));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('100 gems'));
     await tester.pumpAndSettle();
@@ -127,12 +182,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('4 unopened'), findsOneWidget);
 
+    await tester.tap(find.text('Open max (4)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tear open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Flip card'));
+    await tester.pumpAndSettle();
+    expect(find.text('16 gems refunded for duplicates'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 unopened'), findsOneWidget);
+    expect(find.text('316 gems'), findsOneWidget);
+
     await tester.tap(find.text('Customize'));
     await tester.pumpAndSettle();
     expect(find.text('Hats'), findsOneWidget);
+    expect(find.text('Graduation Cap'), findsOneWidget);
     await tester.tap(find.text('Clothes'));
     await tester.pumpAndSettle();
     expect(find.text('Gold LB Shirt'), findsOneWidget);
+    expect(find.text('FIH Is Calling Tee'), findsOneWidget);
     await tester.tap(find.text('Accessories'));
     await tester.pumpAndSettle();
     expect(find.text('Shades'), findsOneWidget);
@@ -154,7 +223,7 @@ void main() {
       collection.calls,
       containsAllInOrder([
         'POST /pet/packs/buy',
-        'POST /pet/packs/open',
+        'POST /rest/v1/rpc/open_pet_packs_v3',
         'PUT /pet/wardrobe',
         'DELETE /pet/wardrobe/hats/graduation_cap',
       ]),

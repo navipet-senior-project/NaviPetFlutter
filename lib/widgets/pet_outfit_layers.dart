@@ -6,15 +6,9 @@ import '../data/pet_pack_service.dart';
 const legacyWardrobeItems = [
   PetItem(
     'grad_cap',
-    'Grad Cap',
+    'Graduation Cap',
     PetItemCategory.hats,
     'assets/images/pet_items/navipet-4.png',
-  ),
-  PetItem(
-    'beach_hat',
-    'Beach Hat',
-    PetItemCategory.hats,
-    'assets/images/pet_items/navipet-9.png',
   ),
   PetItem(
     'csulb_tee',
