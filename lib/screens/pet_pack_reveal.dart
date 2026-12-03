@@ -12,65 +12,17 @@ const _gold = Color(0xFFFFDA78);
 class FinStylePack extends StatelessWidget {
   const FinStylePack({super.key});
 
+  static const width = 164.0;
+  static const height = 246.0;
+
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 178,
-    height: 226,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: _gold, width: 2),
-        borderRadius: BorderRadius.circular(12),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF4D35A0), Color(0xFF1C568A), _deepBlue],
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x55332869),
-            blurRadius: 16,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          const Positioned(
-            top: 24,
-            child: Icon(Icons.auto_awesome, color: _gold),
-          ),
-          Image.asset(
-            'assets/images/navipet-open.png',
-            width: 132,
-            excludeFromSemantics: true,
-          ),
-          const Positioned(
-            bottom: 23,
-            child: Text(
-              'FIN STYLE',
-              style: TextStyle(
-                color: _gold,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 3,
-              ),
-            ),
-          ),
-          const Positioned(
-            top: 9,
-            left: 6,
-            right: 6,
-            child: Divider(color: _gold, height: 1),
-          ),
-          const Positioned(
-            bottom: 9,
-            left: 6,
-            right: 6,
-            child: Divider(color: _gold, height: 1),
-          ),
-        ],
-      ),
-    ),
+  Widget build(BuildContext context) => Image.asset(
+    'assets/images/shark-beach-pack.png',
+    width: width,
+    height: height,
+    fit: BoxFit.contain,
+    cacheWidth: 640,
+    excludeFromSemantics: true,
   );
 }
 
@@ -228,8 +180,8 @@ class _TornPack extends StatelessWidget {
   Widget build(BuildContext context) => Opacity(
     opacity: 1 - progress,
     child: SizedBox(
-      width: 178,
-      height: 226,
+      width: FinStylePack.width,
+      height: FinStylePack.height,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -263,8 +215,8 @@ class _PackSection extends CustomClipper<Rect> {
 
   @override
   Rect getClip(Size size) => top
-      ? Rect.fromLTRB(0, 0, size.width, 32)
-      : Rect.fromLTRB(0, 32, size.width, size.height);
+      ? Rect.fromLTRB(0, 0, size.width, 19)
+      : Rect.fromLTRB(0, 19, size.width, size.height);
 
   @override
   bool shouldReclip(_PackSection oldClipper) => oldClipper.top != top;

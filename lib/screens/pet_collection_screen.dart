@@ -136,7 +136,9 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
       PetCollectionPage.wardrobe => 'Customize',
     };
     return Scaffold(
-      backgroundColor: AppColors.screenBg,
+      backgroundColor: widget.page == PetCollectionPage.wardrobe
+          ? const Color(0xFFE1EBF4)
+          : AppColors.screenBg,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -188,9 +190,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
       'Fin Style Pack',
       style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900),
     ),
-    const Text(
-      'One random cosmetic per pack. All nine items have equal odds. Duplicates are possible.',
-    ),
+    const Text('One random cosmetic per pack. Duplicates are possible.'),
     const SizedBox(height: 12),
     for (final quantity in [1, 5, 10])
       Card(
@@ -238,17 +238,43 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
   ];
 
   List<Widget> _wardrobe(PetPackState state) => [
-    Center(
-      child: SizedBox.square(
-        dimension: 208,
+    ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: SizedBox(
+        height: 252,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset(
-              'assets/images/navipet-open.png',
-              excludeFromSemantics: true,
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(0, -1.2),
+                  radius: 1.45,
+                  colors: [
+                    Color(0xFF3F8D9F),
+                    Color(0xFF113455),
+                    Color(0xFF050F27),
+                  ],
+                  stops: [0, .42, 1],
+                ),
+              ),
             ),
-            ...petOutfitLayers(state.equipped.values),
+            const CustomPaint(painter: _DeepSeaPainter()),
+            Center(
+              child: SizedBox.square(
+                dimension: 208,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.asset(
+                      'assets/images/navipet-open.png',
+                      excludeFromSemantics: true,
+                    ),
+                    ...petOutfitLayers(state.equipped.values),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -270,12 +296,9 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
       ],
     ),
     const SizedBox(height: 8),
-    for (final item in [...petItemCatalog, ...legacyWardrobeItems].where(
-      (item) =>
-          item.category == _category &&
-          (!legacyWardrobeItems.contains(item) ||
-              state.owned.contains(item.id)),
-    ))
+    for (final item in _wardrobeItems(
+      state,
+    ).where((item) => item.category == _category))
       Card(
         child: ListTile(
           leading: SizedBox.square(
@@ -308,4 +331,61 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
         ),
       ),
   ];
+
+  Iterable<PetItem> _wardrobeItems(PetPackState state) sync* {
+    final legacyCap =
+        state.owned.contains('grad_cap') &&
+        (!state.owned.contains('graduation_cap') ||
+            state.equipped[PetItemCategory.hats] == 'grad_cap');
+    for (final item in petItemCatalog) {
+      if (item.id != 'graduation_cap' || !legacyCap) yield item;
+    }
+    for (final item in legacyWardrobeItems) {
+      if (item.id == 'grad_cap' ? legacyCap : state.owned.contains(item.id)) {
+        yield item;
+      }
+    }
+  }
+}
+
+class _DeepSeaPainter extends CustomPainter {
+  const _DeepSeaPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final light = Paint()..color = const Color(0x168CF2FF);
+    for (final (start, end) in [(.30, .03), (.49, .27), (.66, .82)]) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(size.width * start, 0)
+          ..lineTo(size.width * (start + .035), 0)
+          ..lineTo(size.width * (end + .13), size.height)
+          ..lineTo(size.width * end, size.height)
+          ..close(),
+        light,
+      );
+    }
+    final bubble = Paint()
+      ..color = const Color(0x7290DBF3)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    for (final (x, y, radius) in [
+      (.12, .27, 5.0),
+      (.17, .49, 3.0),
+      (.10, .72, 7.0),
+      (.84, .32, 4.0),
+      (.91, .50, 6.0),
+      (.78, .66, 3.0),
+      (.89, .81, 4.0),
+    ]) {
+      canvas.drawCircle(
+        Offset(size.width * x, size.height * y),
+        radius,
+        bubble,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DeepSeaPainter oldDelegate) => false;
 }

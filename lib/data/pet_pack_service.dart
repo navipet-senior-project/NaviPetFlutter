@@ -106,7 +106,11 @@ class HttpPetPackService implements PetPackService {
 
   @override
   Future<PackReward> open() async {
-    final result = await _request('POST', '/pet/packs/open');
+    final result = await _request(
+      'POST',
+      '/pet/packs/open',
+      body: {'catalogVersion': 2},
+    );
     return PackReward(
       petItemCatalog.firstWhere((item) => item.id == result['item']),
       result['duplicate'] as bool,

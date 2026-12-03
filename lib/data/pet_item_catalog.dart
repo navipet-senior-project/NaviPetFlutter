@@ -12,6 +12,12 @@ class PetItem {
 /// The artwork shares a canvas with the pet, so each item can be layered over it.
 const petItemCatalog = <PetItem>[
   PetItem(
+    'fih_calling_tee',
+    'FIH Is Calling Tee',
+    PetItemCategory.clothes,
+    'assets/images/pet_items/navipet-11.png',
+  ),
+  PetItem(
     'gold_lb_outfit',
     'Gold LB Outfit',
     PetItemCategory.clothes,

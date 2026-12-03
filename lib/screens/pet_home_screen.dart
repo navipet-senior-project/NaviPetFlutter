@@ -679,18 +679,73 @@ class _BlinkingPetState extends State<_BlinkingPet> {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: const Duration(milliseconds: 80),
-    child: Image.asset(
-      _closed
-          ? 'assets/images/navipet-blink.png'
-          : 'assets/images/navipet-open.png',
-      key: ValueKey(_closed),
-      height: widget.height,
-      fit: BoxFit.contain,
-      excludeFromSemantics: true,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final closed = _closed && !MediaQuery.disableAnimationsOf(context);
+    const openFrame = AssetImage('assets/images/navipet-open.png');
+    const closedFrame = AssetImage('assets/images/navipet-blink.png');
+    const duration = Duration(milliseconds: 75);
+    return SizedBox.square(
+      dimension: widget.height,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const ClipPath(
+            clipper: _BlinkRegions(outside: true),
+            clipBehavior: Clip.hardEdge,
+            child: Image(image: openFrame, excludeFromSemantics: true),
+          ),
+          ClipPath(
+            clipper: const _BlinkRegions(),
+            clipBehavior: Clip.hardEdge,
+            child: AnimatedOpacity(
+              opacity: closed ? 1 : 0,
+              duration: duration,
+              child: const Image(
+                image: closedFrame,
+                excludeFromSemantics: true,
+              ),
+            ),
+          ),
+          ClipPath(
+            clipper: const _BlinkRegions(),
+            clipBehavior: Clip.hardEdge,
+            child: AnimatedOpacity(
+              opacity: closed ? 0 : 1,
+              duration: duration,
+              child: const Image(image: openFrame, excludeFromSemantics: true),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The 1080px source frames differ only inside these two rectangles.
+class _BlinkRegions extends CustomClipper<Path> {
+  const _BlinkRegions({this.outside = false});
+  final bool outside;
+
+  @override
+  Path getClip(Size size) {
+    Rect scaled(double left, double top, double right, double bottom) =>
+        Rect.fromLTRB(
+          left * size.width / 1080,
+          top * size.height / 1080,
+          right * size.width / 1080,
+          bottom * size.height / 1080,
+        );
+    final path = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(scaled(0, 180, 270, 360))
+      ..addRect(scaled(360, 270, 720, 450));
+    if (outside) path.addRect(Offset.zero & size);
+    return path;
+  }
+
+  @override
+  bool shouldReclip(covariant _BlinkRegions oldClipper) =>
+      outside != oldClipper.outside;
 }
 
 /// The rug Elbee stands on. Shared by the painter and the mascot anchor.

@@ -20,7 +20,7 @@ class _Collection {
   final item = petItemCatalog.firstWhere((item) => item.id == 'graduation_cap');
   int balance = 400;
   int unopened = 0;
-  final owned = <String>{};
+  final owned = <String>{'grad_cap'};
   final equipped = <String, String>{};
   final calls = <String>[];
 
@@ -45,6 +45,7 @@ class _Collection {
         unopened += quantity;
         return _json({'balance': balance, 'unopened': unopened});
       case 'POST /pet/packs/open':
+        expect(jsonDecode(request.body), {'catalogVersion': 2});
         unopened--;
         return _json({
           'item': item.id,
@@ -130,9 +131,11 @@ void main() {
     await tester.tap(find.text('Customize'));
     await tester.pumpAndSettle();
     expect(find.text('Hats'), findsOneWidget);
+    expect(find.text('Graduation Cap'), findsOneWidget);
     await tester.tap(find.text('Clothes'));
     await tester.pumpAndSettle();
     expect(find.text('Gold LB Shirt'), findsOneWidget);
+    expect(find.text('FIH Is Calling Tee'), findsOneWidget);
     await tester.tap(find.text('Accessories'));
     await tester.pumpAndSettle();
     expect(find.text('Shades'), findsOneWidget);
