@@ -109,6 +109,11 @@ GoRouter createAppRouter(
           builder: (context, state) => const PetPackScreen(),
         ),
         GoRoute(
+          path: 'customize',
+          builder: (context, state) =>
+              const PetCustomizationScreen(wardrobe: true),
+        ),
+        GoRoute(
           path: 'quests',
           builder: (context, state) => const PetQuestsScreen(),
         ),

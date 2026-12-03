@@ -78,6 +78,7 @@ flutter:
   assets:
     - assets/mascot.png
     - assets/images/
+    - assets/images/pet_items/
     - assets/indoor/vec_floors12345.json
     - .env
 
