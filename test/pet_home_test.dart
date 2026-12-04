@@ -44,9 +44,9 @@ void main() {
   });
 
   test('only outfits with artwork change the shark image', () {
-    expect(petImageFor(null), 'assets/images/elbee.png');
-    expect(petImageFor('grad_cap'), 'assets/images/elbee_graduate.png');
-    expect(petImageFor('csulb_tee'), 'assets/images/elbee_sport.png');
+    expect(petImageFor(null), 'assets/images/pet_shark.png');
+    expect(petImageFor('grad_cap'), 'assets/images/pet_shark_graduate.png');
+    expect(petImageFor('csulb_tee'), 'assets/images/pet_shark_sport.png');
     expect(petImageFor('shades'), petImageFor(null));
   });
 

@@ -19,7 +19,6 @@ import '../data/outdoor_ar_contract.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ar_mode_icon.dart';
 import '../widgets/bottom_nav_bar.dart';
-import '../widgets/elbee_sheet.dart';
 import '../widgets/indoor_handoff_sheet.dart';
 import '../widgets/place_preview_sheet.dart';
 import '../widgets/account_button.dart';
@@ -398,7 +397,6 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 _mapWidget(),
                 if (state is FlowIdle || state is FlowError) ...[
                   _searchBar(context, padding),
-                  _elbeeButton(padding),
                 ],
                 if (locationMessage != null && state is! FlowSearching)
                   _locationBanner(padding, state, locationMessage),
@@ -1112,18 +1110,6 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       ),
     ),
   );
-
-  Widget _elbeeButton(EdgeInsets padding) => Positioned(
-    left: 16,
-    top: padding.top + 72,
-    child: Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      child: TextButton(onPressed: _openElbee, child: const Text('Ask Elbee')),
-    ),
-  );
-
-  Future<void> _openElbee() => showElbeeSheet(context, flow: _flow);
 
   Widget _indoorHandoff(
     FlowIndoorHandoff state,

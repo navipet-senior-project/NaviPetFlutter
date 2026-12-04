@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:navipet/data/app_state.dart';
-import 'package:navipet/data/elbee_gateway.dart';
-import 'package:navipet/data/elbee_reply.dart';
 import 'package:navipet/data/pet_gems_gateway.dart';
 import 'package:navipet/data/user_account.dart';
 import 'package:navipet/screens/pet_customization_screen.dart';
@@ -112,12 +110,6 @@ class _AppState extends AppState {
   );
 }
 
-class _Elbee implements ElbeeGateway {
-  @override
-  Future<ElbeeReply> ask(String question, {required bool scheduleConsent}) =>
-      throw UnimplementedError();
-}
-
 Future<void> _pump(WidgetTester tester, AppState state, String location) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -144,7 +136,6 @@ Future<void> _pump(WidgetTester tester, AppState state, String location) async {
       providers: [
         ChangeNotifierProvider<AppState>.value(value: state),
         ChangeNotifierProvider.value(value: harness.build()),
-        Provider<ElbeeGateway>.value(value: _Elbee()),
       ],
       child: MaterialApp.router(routerConfig: router),
     ),

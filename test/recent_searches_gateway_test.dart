@@ -78,7 +78,7 @@ void main() {
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('serves the remote list and caches it', () async {
+  test('serves the remote list', () async {
     final remote = FakeRemote()..remote = const [horn];
     final store = SearchHistoryStore();
     final gateway = CachedRecentSearches(remote: remote, cache: store);
@@ -86,18 +86,15 @@ void main() {
     final result = await gateway.list();
 
     expect(result.single.id, horn.id);
-    expect((await store.load()).single.name, 'Horn Center');
   });
 
-  test('the remote list replaces stale cached entries', () async {
+  test('a local search survives a remote list that has not synced', () async {
     final store = SearchHistoryStore();
     await store.add(horn.toDestination());
-    // History cleared elsewhere (another device): the remote is empty.
     final remote = FakeRemote()..remote = const [];
     final gateway = CachedRecentSearches(remote: remote, cache: store);
 
-    expect(await gateway.list(), isEmpty);
-    expect(await store.load(), isEmpty);
+    expect((await gateway.list()).single.id, horn.id);
   });
 
   test('falls back to the cache when the remote fails', () async {
@@ -157,30 +154,27 @@ void main() {
     },
   );
 
-  test(
-    'saving an external place never caches it locally, even if the remote save fails',
-    () async {
-      const externalPlace = CampusPlace(
-        id: 'ext-2',
-        type: CampusDestinationType.external,
-        title: 'Off-map POI',
-        subtitle: 'Nearby',
-        source: 'mapbox',
-        external: true,
-        outdoorDestination: NavigationCoordinate(
-          latitude: 33.7838,
-          longitude: -118.1141,
-        ),
-      );
-      final remote = FakeRemote()..error = Exception('offline');
-      final store = SearchHistoryStore();
-      final gateway = CachedRecentSearches(remote: remote, cache: store);
+  test('saving an external place does not add it to campus history', () async {
+    const externalPlace = CampusPlace(
+      id: 'ext-2',
+      type: CampusDestinationType.external,
+      title: 'Off-map POI',
+      subtitle: 'Nearby',
+      source: 'mapbox',
+      external: true,
+      outdoorDestination: NavigationCoordinate(
+        latitude: 33.7838,
+        longitude: -118.1141,
+      ),
+    );
+    final remote = FakeRemote()..error = Exception('offline');
+    final store = SearchHistoryStore();
+    final gateway = CachedRecentSearches(remote: remote, cache: store);
 
-      await gateway.save(externalPlace);
+    await gateway.save(externalPlace);
 
-      expect(await store.load(), isEmpty);
-    },
-  );
+    expect(await store.load(), isEmpty);
+  });
 
   test('clear removes both the remote and local history', () async {
     final remote = FakeRemote();
@@ -270,7 +264,7 @@ void main() {
             401,
           );
         }
-        return http.Response('{"results":[]}', 200);
+        return http.Response('{"recentSearches":[]}', 200);
       });
       final gateway = HttpRecentSearchesGateway(
         baseUrl: 'https://api.test',

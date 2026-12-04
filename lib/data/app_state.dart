@@ -117,7 +117,7 @@ class AppState extends ChangeNotifier {
   bool _classesBusy = false;
   String? _classesError;
   int _classesRefreshId = 0;
-  final Map<String, DateTime> _onlineSessionStarts = {};
+  final _onlineSessions = <String, ({DateTime startedAt, DateTime endsAt})>{};
   Future<void>? _profileFetch;
   String? _profileFetchUserId;
   DateTime? _profileFetchedAt;
@@ -341,32 +341,65 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  ({DateTime startedAt, DateTime endsAt})? _onlineSessionToday(String classId) {
+    final session = _onlineSessions[classId];
+    if (session == null) return null;
+    return _isSameDay(session.endsAt.toLocal(), DateTime.now())
+        ? session
+        : null;
+  }
+
   Duration onlineSessionDuration(String classId) {
-    final started = _onlineSessionStarts[classId];
-    return started == null ? Duration.zero : DateTime.now().difference(started);
+    final session = _onlineSessionToday(classId);
+    if (session == null) return Duration.zero;
+    final now = DateTime.now();
+    final end = now.isBefore(session.endsAt) ? now : session.endsAt;
+    final elapsed = end.difference(session.startedAt);
+    return elapsed.isNegative ? Duration.zero : elapsed;
   }
 
-  Duration onlineSessionRequirement(CourseClass course) {
-    final start = _timeMinutes(course.startTime);
-    final end = _timeMinutes(course.endTime);
-    final minutes = end - start;
-    return Duration(minutes: minutes > 0 ? minutes : 15);
+  Duration onlineSessionRequirement(CourseClass course) =>
+      const Duration(minutes: 30);
+
+  bool get hasRunningOnlineSession =>
+      _onlineSessions.keys.any(onlineSessionRunning);
+
+  bool onlineSessionRunning(String classId) {
+    final session = _onlineSessionToday(classId);
+    return session != null && DateTime.now().isBefore(session.endsAt);
   }
 
-  bool get hasRunningOnlineSession => _onlineSessionStarts.isNotEmpty;
+  bool onlineSessionStarted(String classId) =>
+      _onlineSessionToday(classId) != null || onlineSessionRunning(classId);
 
-  bool onlineSessionRunning(String classId) =>
-      _onlineSessionStarts.containsKey(classId);
-
-  void startOnlineSession(String classId) {
-    _onlineSessionStarts[classId] ??= DateTime.now();
+  Future<bool> startOnlineSession(String classId) async {
+    final client = _requireClient();
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return false;
+    final Object? row;
+    try {
+      row = await client.rpc(
+        'start_online_class_session',
+        params: {'p_class_id': classId},
+      );
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST202') rethrow;
+      throw const OnlineAttendanceUnavailable();
+    }
+    if (row is! Map<String, dynamic> || client.auth.currentUser?.id != userId) {
+      return false;
+    }
+    _onlineSessions[classId] = _parseOnlineSession(row);
     notifyListeners();
+    return true;
   }
 
-  void stopOnlineSession(String classId) {
-    _onlineSessionStarts.remove(classId);
-    notifyListeners();
-  }
+  ({DateTime startedAt, DateTime endsAt}) _parseOnlineSession(
+    Map<String, dynamic> row,
+  ) => (
+    startedAt: DateTime.parse(row['started_at'] as String),
+    endsAt: DateTime.parse(row['ends_at'] as String),
+  );
 
   List<DailyClassTask> dailyTasks([DateTime? day]) {
     final date = day ?? DateTime.now();
@@ -428,6 +461,30 @@ class AppState extends ChangeNotifier {
       if (!canCommit()) return;
       _completionKeys = keys;
       _completionCounts = counts;
+      if (classes.any((course) => course.isOnline)) {
+        try {
+          final rows = await client.rpc('get_today_online_class_sessions');
+          if (!canCommit()) return;
+          final sessions = (rows as List).cast<Map<String, dynamic>>();
+          _onlineSessions
+            ..clear()
+            ..addEntries(
+              sessions.map(
+                (row) => MapEntry(
+                  row['class_id'] as String,
+                  _parseOnlineSession(row),
+                ),
+              ),
+            );
+        } on PostgrestException catch (error) {
+          // An older database can still serve classes and non-online tasks.
+          if (error.code != 'PGRST202') rethrow;
+          if (!canCommit()) return;
+          _onlineSessions.clear();
+        }
+      } else {
+        _onlineSessions.clear();
+      }
       await refreshPoints(canCommit: canCommit);
     } on ClassesApiException catch (error) {
       if (canCommit()) {
@@ -519,7 +576,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> toggleTask(DailyClassTask task, DateTime date) async {
     if (task.done) return;
-    if (task.kind == 'attend') {
+    if (task.kind == 'attend' || task.kind == 'attend_online') {
       await verifyAndToggleTask(task, date);
       return;
     }
@@ -731,8 +788,8 @@ class AppState extends ChangeNotifier {
           onlineSessionRequirement(task.course)) {
         return TaskClaimResult.sessionTooShort;
       }
-      await toggleTask(task, date);
-      stopOnlineSession(task.course.id);
+      await _claimTask(task, null, null);
+      await refreshClasses();
       return TaskClaimResult.claimed;
     }
     if (task.kind != 'attend') {
@@ -774,12 +831,6 @@ class AppState extends ChangeNotifier {
 
   static bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
-
-  int _timeMinutes(String value) {
-    final parts = value.split(':');
-    return (int.tryParse(parts.first) ?? 0) * 60 +
-        (int.tryParse(parts.elementAt(1)) ?? 0);
-  }
 
   Future<AuthActionResult> signIn({
     required String email,
@@ -1113,6 +1164,7 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       // Fall through to clearing local state.
     }
+    _onlineSessions.clear();
     _activeUser = null;
     _pendingRecoverySession = null;
     notifyListeners();
@@ -1264,6 +1316,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> _applyUser(User? user) async {
     if (user == null) {
+      _onlineSessions.clear();
       _activeUser = null;
       _resetProfileFetchState();
       _classes = const [];
@@ -1412,4 +1465,11 @@ class AuthActionResult {
   final String? message;
   final String? errorCode;
   final int? statusCode;
+}
+
+class OnlineAttendanceUnavailable implements Exception {
+  const OnlineAttendanceUnavailable();
+
+  @override
+  String toString() => 'Online attendance needs a server update.';
 }

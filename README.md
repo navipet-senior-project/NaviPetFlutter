@@ -8,7 +8,7 @@ includes:
   sessions, and profile data.
 - A native Mapbox map with live device location.
 - Campus destination autocomplete through the backend and Mapbox walking directions.
-- A 2D Pet section with Elbee Home, Pack, Shop, and Quests. Home shows the
+- A 2D Pet section with Pet Home, Pack, Shop, and Quests. Home shows the
   signed-in user's saved classes and verified point balance (shown as gems);
   Quests uses the existing server-verified claim flow, Shop uses the existing
   purchase RPC, and Pack only equips owned outfits. Pet level and message are
@@ -25,10 +25,6 @@ includes:
 - Calendar, Pet Shop and Pack, and Account screens.
 - [VEC floor maps](#vec-floor-maps) for choosing rooms, with indoor AR on
   supported floors.
-- Ask Elbee about CSULB buildings and rooms from the map. Elbee returns
-  verified places that open existing navigation; schedule access requires
-  consent for each request. It can also explain official parking rules. Elbee
-  is NaviPet's campus pet, separate from the university parking chatbot.
 
 ## Project structure
 

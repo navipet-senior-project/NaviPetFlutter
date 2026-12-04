@@ -94,7 +94,9 @@ GoRouter createAppRouter(
     GoRoute(path: '/map', builder: (context, state) => const MapScreen()),
     GoRoute(
       path: '/buildings/vec',
-      builder: (context, state) => const IndoorBuildingMapScreen(),
+      builder: (context, state) => IndoorBuildingMapScreen(
+        initialRoom: state.uri.queryParameters['room'],
+      ),
     ),
     GoRoute(
       path: '/pet',

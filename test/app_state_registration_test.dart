@@ -121,7 +121,7 @@ void main() {
         addTearDown(state.dispose);
 
         final result = await state.signUp(
-          firstName: 'Elbee',
+          firstName: 'Alex',
           lastName: 'Shark',
           email: 'person@example.com',
           password: 'Password1!',
@@ -129,7 +129,7 @@ void main() {
         );
 
         expect(gateway.callCount, 1);
-        expect(gateway.capturedFirstName, 'Elbee');
+        expect(gateway.capturedFirstName, 'Alex');
         expect(gateway.capturedLastName, 'Shark');
         expect(gateway.capturedEmail, 'person@example.com');
         expect(gateway.capturedPassword, 'Password1!');
@@ -153,7 +153,7 @@ void main() {
       addTearDown(state.dispose);
 
       final result = await state.signUp(
-        firstName: 'Elbee',
+        firstName: 'Alex',
         lastName: 'Shark',
         email: 'person@example.com',
         password: 'Password1!',

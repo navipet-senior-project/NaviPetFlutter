@@ -6,12 +6,11 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
-import '../data/navigation_flow_controller.dart';
+import '../data/course_class.dart';
 import '../data/pet_home.dart';
 import '../theme/app_theme.dart';
 import '../widgets/account_button.dart';
 import '../widgets/class_detail_sheet.dart';
-import '../widgets/elbee_sheet.dart';
 import '../widgets/pet_section_navigation.dart';
 import '../widgets/bottom_nav_bar.dart';
 import '../widgets/pet_outfit_layers.dart';
@@ -51,12 +50,20 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
     }
   }
 
-  void _openGuide() {
-    final router = GoRouter.of(context);
-    showElbeeSheet(
-      context,
-      flow: context.read<NavigationFlowController>(),
-      onPlaceSelected: () => router.go('/map'),
+  void _openGuide(CourseClass course) {
+    final room = course.room.trim().toUpperCase();
+    final building = course.building.trim().toUpperCase();
+    if ((building == 'VEC' || building == 'VIVIAN ENGINEERING CENTER') &&
+        room.isNotEmpty) {
+      context.push(
+        Uri(path: '/buildings/vec', queryParameters: {'room': room}).toString(),
+      );
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('An indoor map is unavailable for this class.'),
+      ),
     );
   }
 
@@ -74,7 +81,22 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
         (_refreshFailed
             ? 'Could not reach NaviPet. Check your connection and try again.'
             : null);
-    final next = upcomingClasses(state.classes, DateTime.now()).firstOrNull;
+    final tasks = state.dailyTasks(_now);
+    final pendingAttendance =
+        tasks
+            .where((task) => task.kind == 'attend' && !task.done)
+            .map((task) => task.course)
+            .toList()
+          ..sort((a, b) => a.startTime.compareTo(b.startTime));
+    final upcoming = upcomingClasses(state.classes, _now).firstOrNull;
+    final guideCourse =
+        pendingAttendance
+            .where((course) => course.id == upcoming?.course.id)
+            .firstOrNull ??
+        pendingAttendance.firstOrNull;
+    final next = guideCourse != null && guideCourse.id != upcoming?.course.id
+        ? UpcomingClass(guideCourse, _now)
+        : upcoming;
     final completions = state.classes.fold<int>(
       0,
       (sum, course) => sum + state.completionCountFor(course.id),
@@ -82,7 +104,7 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
     final message = petMessage(
       loading: loading,
       failed: error != null,
-      missions: state.dailyTasks(),
+      missions: tasks,
     );
 
     return Scaffold(
@@ -142,7 +164,7 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
                   ),
                 ),
                 Positioned(
-                  // Bottom-anchored so Elbee's feet stay on the rug whatever
+                  // Bottom-anchored so the shark's feet stay on the rug whatever
                   // the bubble height or text scale.
                   bottom:
                       constraints.maxHeight -
@@ -165,7 +187,12 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
                   left: 16,
                   right: 16,
                   bottom: 16,
-                  child: _todayCard(loading: loading, error: error, next: next),
+                  child: _todayCard(
+                    loading: loading,
+                    error: error,
+                    next: next,
+                    guideCourse: guideCourse,
+                  ),
                 ),
                 Positioned(
                   right: 12,
@@ -223,7 +250,7 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    'Elbee · Lv ${level.level}',
+                    'NaviPet · Lv ${level.level}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -302,7 +329,7 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
     final height = compact ? 150.0 : 184.0;
     return Semantics(
       button: true,
-      label: 'Elbee the shark',
+      label: 'NaviPet shark',
       hint: 'Tap to refresh gems',
       child: GestureDetector(
         onTap: () => context.read<AppState>().refreshPoints(),
@@ -459,6 +486,7 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
     required bool loading,
     required String? error,
     required UpcomingClass? next,
+    required CourseClass? guideCourse,
   }) {
     if (loading) {
       return _card(
@@ -498,7 +526,12 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
                   title: Text(next.course.courseCode),
                   subtitle: Text(next.course.locationLabel),
                   onTap: () => showClassDetailSheet(context, next.course),
-                  trailing: _petButton(label: 'Guide', onPressed: _openGuide),
+                  trailing: guideCourse == null
+                      ? null
+                      : _petButton(
+                          label: 'Guide',
+                          onPressed: () => _openGuide(guideCourse),
+                        ),
                 ),
               ),
           ],
@@ -579,7 +612,12 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
             ],
           ),
         ),
-        _petButton(label: 'Guide', onPressed: _openGuide),
+        guideCourse == null
+            ? null
+            : _petButton(
+                label: 'Guide',
+                onPressed: () => _openGuide(guideCourse),
+              ),
       ),
       onTap: () => showClassDetailSheet(context, course),
       semanticLabel: 'Open ${course.courseCode} class details',
@@ -588,8 +626,9 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
 
   // Stacks the action under the text at large text scales, where a
   // side-by-side row leaves the text only a few pixels wide.
-  Widget _infoWithAction(Widget info, Widget action) =>
-      MediaQuery.textScalerOf(context).scale(1) > 1.5
+  Widget _infoWithAction(Widget info, Widget? action) => action == null
+      ? info
+      : MediaQuery.textScalerOf(context).scale(1) > 1.5
       ? Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -794,7 +833,7 @@ class _BlinkingPetState extends State<_BlinkingPet> {
   }
 }
 
-/// Anchor for Elbee in the lower part of the underwater scene.
+/// Anchor for the shark in the lower part of the underwater scene.
 Rect petRugRect(Size room) => Rect.fromCenter(
   center: Offset(room.width / 2, room.height * .68 + 54),
   width: room.width * .7,

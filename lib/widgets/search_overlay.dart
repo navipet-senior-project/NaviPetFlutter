@@ -280,6 +280,23 @@ class _SearchOverlayState extends State<SearchOverlay> {
     return ListView(
       padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
       children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.sm,
+          ),
+          child: Text(
+            'Popular locations',
+            style: TextStyle(
+              color: AppColors.navy,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        for (final place in popular) _placeTile(place),
+        const Divider(height: AppSpacing.xl),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg,
@@ -319,23 +336,6 @@ class _SearchOverlayState extends State<SearchOverlay> {
           )
         else
           for (final place in recents) _placeTile(place),
-        const Divider(height: AppSpacing.xl),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.sm,
-          ),
-          child: Text(
-            'Popular locations',
-            style: TextStyle(
-              color: AppColors.navy,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        for (final place in popular) _placeTile(place),
       ],
     );
   }

@@ -20,15 +20,15 @@ class PetLevel {
   double get progress => current / perLevel;
 }
 
-/// The Elbee artwork for [outfitId]. Outfits without their own artwork fall
+/// The pet artwork for [outfitId]. Outfits without their own artwork fall
 /// back to the plain shark.
 String petImageFor(String? outfitId) => switch (outfitId) {
-  'grad_cap' => 'assets/images/elbee_graduate.png',
-  'csulb_tee' => 'assets/images/elbee_sport.png',
-  _ => 'assets/images/elbee.png',
+  'grad_cap' => 'assets/images/pet_shark_graduate.png',
+  'csulb_tee' => 'assets/images/pet_shark_sport.png',
+  _ => 'assets/images/pet_shark.png',
 };
 
-/// Elbee's one-line greeting. Local copy only; nothing here is fetched.
+/// the shark's one-line greeting. Local copy only; nothing here is fetched.
 String petMessage({
   required bool loading,
   required bool failed,

@@ -24,10 +24,12 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
   @override
   void initState() {
     super.initState();
+    var wasRunning = false;
     _onlineTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && context.read<AppState>().hasRunningOnlineSession) {
-        setState(() {});
-      }
+      if (!mounted) return;
+      final running = context.read<AppState>().hasRunningOnlineSession;
+      if (running || wasRunning) setState(() {});
+      wasRunning = running;
     });
   }
 
@@ -156,7 +158,7 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
     final state = context.watch<AppState>();
     final running =
         task.kind == 'attend_online' &&
-        state.onlineSessionRunning(task.course.id);
+        state.onlineSessionStarted(task.course.id);
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     final actionLabel = task.done
         ? 'Done'
@@ -230,7 +232,7 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
             Text(
               running
                   ? 'Online session: ${_duration(state.onlineSessionDuration(task.course.id))} / ${_duration(state.onlineSessionRequirement(task.course))} required'
-                  : 'Start your online session before claiming.',
+                  : 'Start during class hours and attend for at least 30 minutes.',
               style: const TextStyle(color: AppColors.muted, fontSize: 12),
             ),
           ],
@@ -409,7 +411,7 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Image.asset('assets/images/elbee.png', height: 116),
+          Image.asset('assets/images/pet_shark.png', height: 116),
           const SizedBox(height: 12),
           const Text(
             'No quests yet. Your class quests will appear here.',
@@ -471,8 +473,14 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
     });
     try {
       if (task.kind == 'attend_online' &&
-          !state.onlineSessionRunning(task.course.id)) {
-        state.startOnlineSession(task.course.id);
+          !state.onlineSessionStarted(task.course.id)) {
+        final started = await state.startOnlineSession(task.course.id);
+        if (mounted && !started) {
+          setState(
+            () => _errors[key] =
+                'Start during scheduled class hours (Pacific time).',
+          );
+        }
         return;
       }
       final result = await state.verifyAndToggleTask(task, DateTime.now());
@@ -481,7 +489,7 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
         TaskClaimResult.notToday =>
           'This quest is only available on its class day.',
         TaskClaimResult.sessionTooShort =>
-          'Keep the online session running for the scheduled class duration before claiming.',
+          'Attend for at least 30 minutes during class hours to earn gems.',
         TaskClaimResult.locationUnavailable =>
           'Turn on location access to check in to this class.',
         TaskClaimResult.tooFar =>

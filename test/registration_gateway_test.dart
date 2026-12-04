@@ -27,7 +27,7 @@ void main() {
       );
 
       final result = await gateway.register(
-        firstName: 'Elbee',
+        firstName: 'Alex',
         lastName: 'Shark',
         email: 'person@example.com',
         password: 'Password1!',
@@ -40,7 +40,7 @@ void main() {
         Uri.parse('https://navipetbackend.onrender.com/auth/register'),
       );
       expect(jsonDecode(capturedRequest.body), {
-        'firstName': 'Elbee',
+        'firstName': 'Alex',
         'lastName': 'Shark',
         'email': 'person@example.com',
         'password': 'Password1!',
@@ -207,7 +207,7 @@ void main() {
 
         await expectLater(
           () => gateway.register(
-            firstName: 'Elbee',
+            firstName: 'Alex',
             lastName: 'Shark',
             email: 'person@example.com',
             password: 'Password1!',
@@ -241,7 +241,7 @@ void main() {
 
         await expectLater(
           () => gateway.register(
-            firstName: 'Elbee',
+            firstName: 'Alex',
             lastName: 'Shark',
             email: 'person@example.com',
             password: 'Password1!',

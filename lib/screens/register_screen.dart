@@ -228,7 +228,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   _field(
                     label: 'First Name',
                     controller: _firstNameController,
-                    hint: 'e.g. Elbee',
+                    hint: 'e.g. Alex',
                     textInputAction: TextInputAction.next,
                     errorText: _firstNameError,
                   ),
