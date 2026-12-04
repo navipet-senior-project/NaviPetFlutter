@@ -401,6 +401,13 @@ class NavigationFlowController extends ChangeNotifier {
       );
     }
 
+    // Record real destination selections before a slow detail lookup can
+    // be interrupted by opening search again.
+    final recordImmediately =
+        !place.isSuggestion &&
+        (requestState is! FlowSearching || !requestState.pickingOrigin);
+    if (recordImmediately) _recordRecent(place);
+
     // Local records are re-resolved so the preview shows current data.
     var resolved = place;
     if (place.isSuggestion) {
@@ -455,7 +462,7 @@ class NavigationFlowController extends ChangeNotifier {
       ),
     );
 
-    _recordRecent(resolved);
+    if (!recordImmediately) _recordRecent(resolved);
     if (destination != null) {
       await _queueMap(
         () => _map.showPlace(
@@ -475,7 +482,7 @@ class NavigationFlowController extends ChangeNotifier {
   /// Suggestions that could not be matched to a campus record carry a
   /// synthetic id the backend rejects, so they are never recorded.
   void _recordRecent(CampusPlace place) {
-    if (place.isSuggestion) return;
+    if (place.isSuggestion || filterToCampus([place]).isEmpty) return;
     _rememberRecent(place);
     unawaited(recentSearches.save(place));
   }
@@ -510,7 +517,6 @@ class NavigationFlowController extends ChangeNotifier {
   }
 
   void _rememberRecent(CampusPlace place) {
-    if (place.external) return;
     _recentRevision++;
     _recents = [
       place,

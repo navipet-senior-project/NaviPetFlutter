@@ -38,10 +38,12 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
   void initState() {
     super.initState();
     // Only the running online-session counters change every second.
+    var wasRunning = false;
     _onlineTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && context.read<AppState>().hasRunningOnlineSession) {
-        setState(() {});
-      }
+      if (!mounted) return;
+      final running = context.read<AppState>().hasRunningOnlineSession;
+      if (running || wasRunning) setState(() {});
+      wasRunning = running;
     });
   }
 
@@ -472,16 +474,32 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                 ? const Icon(Icons.check_circle, color: AppColors.green)
                 : tasks[index].kind == 'attend_online'
                 ? TextButton(
-                    onPressed: () {
+                    onPressed: () async {
                       final id = tasks[index].course.id;
-                      if (state.onlineSessionRunning(id)) {
+                      if (state.onlineSessionStarted(id)) {
                         _handleTask(context, state, tasks[index]);
                       } else {
-                        state.startOnlineSession(id);
+                        String? message;
+                        try {
+                          if (!await state.startOnlineSession(id)) {
+                            message =
+                                'Start during scheduled class hours (Pacific time).';
+                          }
+                        } on OnlineAttendanceUnavailable catch (error) {
+                          message = error.toString();
+                        } catch (_) {
+                          message =
+                              'Could not start the online session. Try again.';
+                        }
+                        if (context.mounted && message != null) {
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(SnackBar(content: Text(message)));
+                        }
                       }
                     },
                     child: Text(
-                      state.onlineSessionRunning(tasks[index].course.id)
+                      state.onlineSessionStarted(tasks[index].course.id)
                           ? 'Claim'
                           : 'Start',
                     ),
@@ -512,7 +530,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
         TaskClaimResult.notToday =>
           'Tasks can only be completed on the day they are scheduled.',
         TaskClaimResult.sessionTooShort =>
-          'Keep the online session running for the scheduled class duration before claiming points.',
+          'Attend for at least 30 minutes during class hours to earn gems.',
         TaskClaimResult.locationUnavailable =>
           'Turn on location access to check in to this class.',
         TaskClaimResult.tooFar =>

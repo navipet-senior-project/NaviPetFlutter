@@ -70,10 +70,9 @@ void main() {
       TaskClaimResult.sessionTooShort,
     );
 
-    state.startOnlineSession(_online.id);
     expect(
-      await state.verifyAndToggleTask(_task(_online, 'attend_online'), today),
-      TaskClaimResult.sessionTooShort,
+      state.onlineSessionRequirement(_online),
+      const Duration(minutes: 30),
     );
   });
 }

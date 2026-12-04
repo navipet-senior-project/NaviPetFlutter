@@ -34,7 +34,7 @@ void main() {
         addTearDown(state.dispose);
 
         final result = await state.signUp(
-          firstName: 'Elbee',
+          firstName: 'Alex',
           lastName: 'Shark',
           email: 'person@example.com',
           password: 'Password1!',

@@ -125,7 +125,7 @@ Future<void> _fillValidForm(
   WidgetTester tester, {
   String? role = 'Student',
 }) async {
-  await tester.enterText(find.byType(TextField).at(0), 'Elbee');
+  await tester.enterText(find.byType(TextField).at(0), 'Alex');
   await tester.enterText(find.byType(TextField).at(1), 'Shark');
   await tester.enterText(find.byType(TextField).at(2), 'person@example.com');
   await tester.enterText(find.byType(TextField).at(3), 'Password1!');
@@ -370,7 +370,7 @@ void main() {
       await _tapCreateAccount(tester);
       expect(find.text('Enter your first name.'), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField).at(0), 'Elbee');
+      await tester.enterText(find.byType(TextField).at(0), 'Alex');
       await tester.pump();
 
       expect(find.text('Enter your first name.'), findsNothing);
@@ -478,7 +478,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(gateway.callCount, 1);
-        expect(gateway.capturedFirstName, 'Elbee');
+        expect(gateway.capturedFirstName, 'Alex');
         expect(gateway.capturedLastName, 'Shark');
         expect(gateway.capturedRole, 'student');
         expect(find.text('Verify person@example.com'), findsOneWidget);

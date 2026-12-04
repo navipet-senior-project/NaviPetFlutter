@@ -46,7 +46,7 @@ class HttpRecentSearchesGateway implements RecentSearchesGateway {
     final response = await _send('GET', '/recent-searches');
     final body = jsonDecode(response.body);
     if (body is! Map<String, dynamic>) return const [];
-    final results = body['results'];
+    final results = body['recentSearches'];
     if (results is! List) return const [];
     return results
         .whereType<Map<String, dynamic>>()
@@ -144,36 +144,36 @@ class CachedRecentSearches implements RecentSearchesGateway {
   @override
   Future<List<CampusPlace>> list() async {
     final generation = _localGeneration;
+    List<CampusPlace> remotePlaces;
     try {
-      final places = filterToCampus(await remote.list());
-      await _queueLocal(() async {
-        if (generation != _localGeneration) return;
-        await _replaceCache(places);
-      });
-      return places;
+      remotePlaces = filterToCampus(await remote.list());
     } on Object {
-      return _queueLocal(() async {
-        if (generation != _localGeneration) return const <CampusPlace>[];
-        final cached = (await cache.load())
-            .map(_fromDestination)
-            .toList(growable: false);
-        return filterToCampus(cached);
-      });
+      remotePlaces = const [];
     }
+    return _queueLocal(() async {
+      if (generation != _localGeneration) return const <CampusPlace>[];
+      final localPlaces = filterToCampus(
+        (await cache.load()).map(_fromDestination).toList(),
+      );
+      final ids = <String>{};
+      return [...localPlaces, ...remotePlaces]
+          .where((place) => ids.add(place.id))
+          .take(SearchHistoryStore.maxItems)
+          .toList();
+    });
   }
 
   @override
   Future<void> save(CampusPlace place) async {
     final generation = _localGeneration;
-    // External/Mapbox results are not CSULB records; caching one would let it
-    // resurface indistinguishably from a real campus result on the next
-    // remote failure, defeating campus-only filtering.
-    if (place.outdoorDestination != null && !place.external) {
+    if (place.outdoorDestination != null &&
+        filterToCampus([place]).isNotEmpty) {
       await _queueLocal(() async {
         if (generation != _localGeneration) return;
         await cache.add(place.toDestination());
       });
     }
+    if (place.external) return;
     try {
       await remote.save(place);
     } on Object {
@@ -208,14 +208,6 @@ class CachedRecentSearches implements RecentSearchesGateway {
     final result = _localWork.then((_) => action());
     _localWork = result.then<void>((_) {}, onError: (_) {});
     return result;
-  }
-
-  Future<void> _replaceCache(List<CampusPlace> places) async {
-    await cache.clear();
-    for (final place in places.reversed) {
-      if (place.outdoorDestination == null) continue;
-      await cache.add(place.toDestination());
-    }
   }
 
   CampusPlace _fromDestination(NaviDestination destination) => CampusPlace(

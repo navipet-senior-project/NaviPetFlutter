@@ -4,15 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:navipet/data/app_state.dart';
 import 'package:navipet/data/course_class.dart';
-import 'package:navipet/data/elbee_gateway.dart';
-import 'package:navipet/data/elbee_reply.dart';
 import 'package:navipet/data/navigation_flow_controller.dart';
 import 'package:navipet/data/user_account.dart';
 import 'package:navipet/screens/pet_customization_screen.dart';
 import 'package:navipet/screens/pet_home_screen.dart';
 import 'package:navipet/screens/pet_pack_screen.dart';
 import 'package:navipet/screens/pet_quests_screen.dart';
-import 'package:navipet/widgets/elbee_sheet.dart';
 import 'package:navipet/widgets/bottom_nav_bar.dart';
 import 'package:provider/provider.dart';
 
@@ -111,9 +108,10 @@ class _FakeAppState extends AppState {
       const Duration(minutes: 30);
 
   @override
-  void startOnlineSession(String classId) {
+  Future<bool> startOnlineSession(String classId) async {
     onlineRunning = true;
     notifyListeners();
+    return true;
   }
 
   @override
@@ -146,17 +144,6 @@ class _FakeAppState extends AppState {
   }
 }
 
-class _Elbee implements ElbeeGateway {
-  @override
-  Future<ElbeeReply> ask(
-    String question, {
-    required bool scheduleConsent,
-  }) async => ElbeeReply(
-    status: ElbeeStatus.ok,
-    cards: [ElbeeCard(title: 'Horn Center', placeId: harness.horn.id)],
-  );
-}
-
 GoRouter _router({String initialLocation = '/pet?from=/checklist'}) => GoRouter(
   initialLocation: initialLocation,
   routes: [
@@ -186,6 +173,12 @@ GoRouter _router({String initialLocation = '/pet?from=/checklist'}) => GoRouter(
       ),
     ),
     GoRoute(
+      path: '/buildings/vec',
+      builder: (context, state) => Scaffold(
+        body: Text('Indoor room ${state.uri.queryParameters['room']}'),
+      ),
+    ),
+    GoRoute(
       path: '/map',
       builder: (context, state) => Scaffold(body: const Text('map page')),
     ),
@@ -212,7 +205,6 @@ Future<void> _pump(
       providers: [
         ChangeNotifierProvider<AppState>.value(value: state),
         ChangeNotifierProvider.value(value: flow ?? harness.build()),
-        Provider<ElbeeGateway>.value(value: _Elbee()),
       ],
       child: MaterialApp.router(
         theme: ThemeData(fontFamily: fontFamily),
@@ -230,15 +222,15 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('Pet Home shows Elbee, progress, gems, class and Guide', (
+  testWidgets('Pet Home shows the shark, progress, gems, class and Guide', (
     tester,
   ) async {
     await _pump(tester, _FakeAppState(fakeClasses: const [_inPerson]));
 
     expect(find.byType(PetHomeScreen), findsOneWidget);
-    expect(find.text('Elbee · Lv 2'), findsOneWidget);
+    expect(find.text('NaviPet · Lv 2'), findsOneWidget);
     expect(find.text('120'), findsOneWidget);
-    expect(find.bySemanticsLabel('Elbee the shark'), findsOneWidget);
+    expect(find.bySemanticsLabel('NaviPet shark'), findsOneWidget);
     expect(find.text("Today's quests"), findsNothing);
     expect(
       find.text('CECS 491A · Vivian Engineering Center 308'),
@@ -279,7 +271,9 @@ void main() {
     expect(find.text('Senior Project'), findsOneWidget);
   });
 
-  testWidgets('Elbee stays clear of the HUD and today card', (tester) async {
+  testWidgets('The shark stays clear of the HUD and today card', (
+    tester,
+  ) async {
     for (final (size, scale) in [
       (const Size(390, 844), 1.0),
       (const Size(375, 667), 1.0),
@@ -311,7 +305,7 @@ void main() {
       );
       // The card must never grow up over the HUD and its back button.
       expect(card.top, greaterThan(hudBottom), reason: reason);
-      // At 2x text the taller card may cover Elbee's feet; at default text
+      // At 2x text the taller card may cover the shark's feet; at default text
       // it must not.
       if (scale == 1) {
         expect(mascot.bottom, lessThan(card.top), reason: reason);
@@ -352,50 +346,15 @@ void main() {
     expect(find.textContaining('Temporary connection issue'), findsOneWidget);
   });
 
-  testWidgets('Guide opens Elbee and routes a selected place to the map', (
+  testWidgets('Guide opens the daily class room on the indoor map', (
     tester,
   ) async {
-    final flow = harness.build();
-    await _pump(tester, _FakeAppState(), flow: flow);
+    await _pump(tester, _FakeAppState(fakeClasses: const [_inPerson]));
 
     await tester.tap(find.text('Guide'));
     await tester.pumpAndSettle();
-    expect(find.byType(ElbeeSheet), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'Where is Horn Center?');
-    await tester.tap(find.text('Ask Elbee'));
-    await tester.pump();
-    await tester.tap(find.text('Horn Center'));
-    await tester.pumpAndSettle();
-    expect(find.text('map page'), findsOneWidget);
-    expect(flow.destination?.id, harness.horn.id);
-  });
 
-  testWidgets('Guide scrolls and returns the answer at large text', (
-    tester,
-  ) async {
-    tester.view.padding = const FakeViewPadding(top: 59, bottom: 34);
-    await _pump(
-      tester,
-      _FakeAppState(),
-      size: const Size(440, 956),
-      textScale: 3.12,
-    );
-    await tester.tap(find.text('Guide'));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    // Clear of the status bar.
-    expect(
-      tester.getRect(find.byType(ElbeeSheet)).top,
-      greaterThanOrEqualTo(59),
-    );
-    await tester.ensureVisible(find.text('Ask Elbee'));
-    await tester.pumpAndSettle();
-    expect(tester.getTopLeft(find.text('Ask Elbee')).dy, lessThan(956));
-    await tester.enterText(find.byType(TextField), 'Where is Horn Center?');
-    await tester.tap(find.text('Ask Elbee'));
-    await tester.pumpAndSettle();
-    expect(find.text('Horn Center'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    expect(find.text('Indoor room 308'), findsOneWidget);
   });
 
   testWidgets('Quests owns missions, details, check-in and inline errors', (

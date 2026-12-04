@@ -29,7 +29,9 @@ const _verifiedGreen = Color(0xFF0B6B3A);
 /// VEC room picker: corridor plans traced from the MultiSet scans as the Unity
 /// building scene places them, with door pins from the Unity export.
 class IndoorBuildingMapScreen extends StatefulWidget {
-  const IndoorBuildingMapScreen({super.key});
+  const IndoorBuildingMapScreen({super.key, this.initialRoom});
+
+  final String? initialRoom;
 
   @override
   State<IndoorBuildingMapScreen> createState() =>
@@ -134,6 +136,14 @@ class _IndoorBuildingMapScreenState extends State<IndoorBuildingMapScreen> {
     final map = _VecIndoorMap.fromJson(jsonDecode(raw) as Map<String, dynamic>);
     if (map.buildingId != IndoorBuildingCatalog.vecBuildingCode) {
       throw const FormatException('Indoor map building ID does not match VEC.');
+    }
+    final target = widget.initialRoom;
+    if (target != null && mounted && _selectionVersion == 0) {
+      final door = map.objects
+          .where((object) => object.type == 'door' && object.room == target)
+          .firstOrNull;
+      _floor = door?.floor ?? 1;
+      _selectedRoom = door?.room;
     }
     return map;
   }
