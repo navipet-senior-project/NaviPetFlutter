@@ -11,10 +11,17 @@ import 'auth_token_provider.dart';
 import 'pet_item_catalog.dart';
 
 class PetPackState {
-  const PetPackState(this.balance, this.unopened, this.owned, this.equipped);
+  const PetPackState(
+    this.balance,
+    this.unopened,
+    this.owned,
+    this.equipped, {
+    this.packPrices = const {1: 20, 5: 100, 10: 200},
+  });
 
   final int balance;
   final int unopened;
+  final Map<int, int> packPrices;
   final Set<String> owned;
   final Map<PetItemCategory, String> equipped;
 }
@@ -105,6 +112,12 @@ class HttpPetPackService implements PetPackService {
       data['unopened'] as int,
       (data['owned'] as List).cast<String>().toSet(),
       _equipped(data),
+      packPrices: switch (data['packPrices']) {
+        {'1': final int one, '5': final int five, '10': final int ten}
+            when one > 0 && five > 0 && ten > 0 =>
+          {1: one, 5: five, 10: ten},
+        _ => const {1: 20, 5: 100, 10: 200},
+      },
     );
   }
 
@@ -124,6 +137,7 @@ class HttpPetPackService implements PetPackService {
       result['unopened'] as int,
       before.owned,
       before.equipped,
+      packPrices: before.packPrices,
     );
   }
 

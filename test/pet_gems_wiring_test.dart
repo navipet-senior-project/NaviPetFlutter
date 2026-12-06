@@ -36,6 +36,7 @@ class _Gateway implements PetGemsGateway {
   String? equipped;
   Object? claimError = const PetGemsException('Resource not found', 404);
   Object? walletError;
+  Object? costumesError;
   Future<PetWallet> Function()? walletOverride;
   final buys = <String>[];
 
@@ -48,16 +49,19 @@ class _Gateway implements PetGemsGateway {
   }
 
   @override
-  Future<List<PetCostume>> getCostumes() async => [
-    for (final item in _costumes)
-      PetCostume(
-        id: item.id,
-        name: item.name,
-        price: item.price,
-        assetReference: item.assetReference,
-        owned: owned.contains(item.id),
-      ),
-  ];
+  Future<List<PetCostume>> getCostumes() async {
+    if (costumesError != null) throw costumesError!;
+    return [
+      for (final item in _costumes)
+        PetCostume(
+          id: item.id,
+          name: item.name,
+          price: item.price,
+          assetReference: item.assetReference,
+          owned: owned.contains(item.id),
+        ),
+    ];
+  }
 
   @override
   Future<PetWallet> buy(String outfitId, {bool equip = false}) async {
@@ -145,6 +149,30 @@ Future<void> _pump(WidgetTester tester, AppState state, String location) async {
 
 void main() {
   group('wallet state', () {
+    test('a rate limited catalog request does not hide the balance', () async {
+      final gateway = _Gateway()
+        ..costumesError = const PetGemsException('Too many requests', 429);
+      final state = _AppState(gateway);
+
+      await state.refreshPoints();
+
+      expect(state.petLoaded, isTrue);
+      expect(state.points, 40);
+      expect(state.petError, isNull);
+    });
+
+    test('a stale pack read cannot undo a newer balance', () async {
+      final state = _AppState(_Gateway());
+      final revision = state.petBalanceRevision;
+      await state.refreshPoints();
+
+      state.applyPackBalance('user', 100, readRevision: revision);
+      expect(state.points, 40);
+
+      state.applyPackBalance('user', 90);
+      expect(state.points, 90);
+    });
+
     test(
       'loads from the server even when the reward endpoint is missing',
       () async {

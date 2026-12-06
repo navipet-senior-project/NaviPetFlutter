@@ -42,14 +42,14 @@ class PetItem {
 const petItemCatalog = <PetItem>[
   PetItem(
     'fih_calling_tee',
-    'FIH Is Calling Tee',
+    'Bay Is Calling Tee',
     PetItemCategory.clothes,
     'assets/images/pet_items/navipet-11.png',
     rarity: PetRarity.uncommon,
   ),
   PetItem(
     'gold_lb_outfit',
-    'Gold LB Outfit',
+    'Sports Outfit',
     PetItemCategory.clothes,
     'assets/images/pet_items/navipet-2.png',
     rarity: PetRarity.legendary,
@@ -105,7 +105,7 @@ const petItemCatalog = <PetItem>[
   ),
   PetItem(
     'purple_outfit',
-    'Purple Outfit',
+    'Gym Outfit',
     PetItemCategory.clothes,
     'assets/images/pet_items/navipet-10.png',
     rarity: PetRarity.epic,

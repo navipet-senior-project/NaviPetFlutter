@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
+import '../data/pet_economy_preview.dart';
 import '../data/course_class.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pet_section_navigation.dart';
@@ -346,7 +347,7 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
         Icon(Icons.diamond, size: largeText ? 20 : 16, color: AppColors.blue),
         const SizedBox(width: 5),
         Text(
-          '+$amount',
+          dailyTaskRewardLabel(amount, received: received),
           style: const TextStyle(
             color: AppColors.yellowInk,
             fontWeight: FontWeight.w800,
@@ -548,7 +549,11 @@ class _QuestDetails extends StatelessWidget {
         const SizedBox(height: 8),
         Text('${task.course.timeRangeLabel} · ${task.course.locationLabel}'),
         const SizedBox(height: 8),
-        Text('Reward: ${task.reward} gems${task.done ? ' · received' : ''}'),
+        Text(
+          previewPetEconomy && !task.done
+              ? 'Planned reward: $plannedDailyTaskReward gems'
+              : 'Reward: ${task.reward} gems${task.done ? ' · received' : ''}',
+        ),
         if (task.kind == 'attend') ...[
           const SizedBox(height: 12),
           const Text(

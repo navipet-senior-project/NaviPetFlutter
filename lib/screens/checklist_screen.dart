@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
+import '../data/pet_economy_preview.dart';
 import '../data/course_class.dart';
 import '../theme/app_theme.dart';
 import '../widgets/bottom_nav_bar.dart';
@@ -505,7 +506,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                     ),
                   )
                 : Text(
-                    '+${tasks[index].reward} 💎',
+                    '${dailyTaskRewardLabel(tasks[index].reward, received: false)} 💎',
                     style: const TextStyle(
                       color: AppColors.gemInk,
                       fontWeight: FontWeight.w700,
