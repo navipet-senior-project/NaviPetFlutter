@@ -91,6 +91,9 @@ class _FakeAppState extends AppState {
   int get points => 120;
 
   @override
+  bool get petLoaded => true;
+
+  @override
   int completionCountFor(String classId) => classId == '1' ? 7 : 0;
 
   @override
