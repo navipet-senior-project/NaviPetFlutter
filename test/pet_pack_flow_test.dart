@@ -10,6 +10,7 @@ import 'package:navipet/data/pet_item_catalog.dart';
 import 'package:navipet/data/pet_pack_service.dart';
 import 'package:navipet/screens/pet_customization_screen.dart';
 import 'package:navipet/screens/pet_pack_screen.dart';
+import 'package:navipet/screens/pet_pack_reveal.dart';
 
 class _Token implements AuthTokenProvider {
   @override
@@ -116,6 +117,62 @@ void main() {
     },
   );
 
+  testWidgets(
+    'A left-to-right tear spins the best reward in its rarity color',
+    (tester) async {
+      final common = petItemCatalog.firstWhere(
+        (item) => item.rarity == PetRarity.common,
+      );
+      final epic = petItemCatalog.firstWhere(
+        (item) => item.rarity == PetRarity.epic,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PetPackReveal(
+            opening: PackOpening(
+              [PackReward(common, false, 0), PackReward(epic, false, 0)],
+              100,
+              0,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final swipe = tester.getRect(
+        find.byKey(const ValueKey('pack-tear-swipe')),
+      );
+      final left = Offset(swipe.left + 8, swipe.top + 22);
+      final right = Offset(swipe.right - 8, swipe.top + 22);
+
+      await tester.dragFrom(right, left - right);
+      await tester.pumpAndSettle();
+      await tester.dragFrom(left, const Offset(60, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Tear open'), findsOneWidget);
+
+      await tester.dragFrom(left, right - left);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 430));
+      final card = find.byKey(const ValueKey('pack-reward-card'));
+      Color cardColor() {
+        final decoration =
+            tester.widget<Container>(card).decoration! as BoxDecoration;
+        return (decoration.border! as Border).top.color;
+      }
+
+      expect(cardColor(), const Color(0xFFB478FF));
+      expect(find.text('Opening pack…'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(cardColor(), const Color(0xFFB478FF));
+      expect(find.text(epic.name), findsNothing);
+
+      await tester.tap(find.text('Flip card'));
+      await tester.pumpAndSettle();
+      expect(cardColor(), const Color(0xFFB478FF));
+      expect(find.text('2 packs opened · EPIC best pull'), findsOneWidget);
+    },
+  );
+
   testWidgets('Buy a bundle, reveal a reward and wear it in the wardrobe', (
     tester,
   ) async {
@@ -201,7 +258,7 @@ void main() {
     await tester.tap(find.text('Clothes'));
     await tester.pumpAndSettle();
     expect(find.text('Gold LB Shirt'), findsOneWidget);
-    expect(find.text('FIH Is Calling Tee'), findsOneWidget);
+    expect(find.text('Bay Is Calling Tee'), findsOneWidget);
     await tester.tap(find.text('Accessories'));
     await tester.pumpAndSettle();
     expect(find.text('Shades'), findsOneWidget);

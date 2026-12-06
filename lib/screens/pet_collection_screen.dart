@@ -6,10 +6,12 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
+import '../data/pet_economy_preview.dart';
 import '../data/pet_item_catalog.dart';
 import '../data/pet_pack_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/bottom_nav_bar.dart';
+import '../widgets/pet_gem_store.dart';
 import '../widgets/pet_outfit_layers.dart';
 import '../widgets/pet_section_navigation.dart';
 import 'pet_pack_reveal.dart';
@@ -27,7 +29,6 @@ class PetCollectionScreen extends StatefulWidget {
 }
 
 class _PetCollectionScreenState extends State<PetCollectionScreen> {
-  static const packPrice = 20;
   late final _service = widget.service ?? HttpPetPackService.current();
   PetPackState? _state;
   PetItemCategory _category = PetItemCategory.hats;
@@ -63,7 +64,13 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
   }
 
   Future<void> _load() => _run((service) async {
+    final app = context.read<AppState?>();
+    final userId = app?.activeUser?.id;
+    final revision = app?.petBalanceRevision;
     final state = await service.load();
+    if (userId != null) {
+      app?.applyPackBalance(userId, state.balance, readRevision: revision);
+    }
     if (mounted) setState(() => _state = state);
   });
 
@@ -71,7 +78,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
     final app = context.read<AppState?>();
     final userId = app?.activeUser?.id;
     final state = await service.buy(quantity);
-    if (userId != null) app?.applyPackPurchaseBalance(userId, state.balance);
+    if (userId != null) app?.applyPackBalance(userId, state.balance);
     if (!mounted) return;
     setState(() => _state = state);
     ScaffoldMessenger.of(context).showSnackBar(
@@ -86,16 +93,19 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
   });
 
   Future<void> _open(PetPackState state, int count) => _run((service) async {
-    final opening = await service.open(count);
-    if (!mounted) return;
     final app = context.read<AppState?>();
     final userId = app?.activeUser?.id;
-    if (userId != null) app?.applyPackPurchaseBalance(userId, opening.balance);
+    final opening = await service.open(count);
+    if (userId != null) app?.applyPackBalance(userId, opening.balance);
+    if (!mounted) return;
     setState(
-      () => _state = PetPackState(opening.balance, opening.unopened, {
-        ...state.owned,
-        for (final reward in opening.rewards) reward.item.id,
-      }, state.equipped),
+      () => _state = PetPackState(
+        opening.balance,
+        opening.unopened,
+        {...state.owned, for (final reward in opening.rewards) reward.item.id},
+        state.equipped,
+        packPrices: state.packPrices,
+      ),
     );
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -176,6 +186,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
               state.unopened,
               state.owned,
               equipped,
+              packPrices: state.packPrices,
             ),
           );
         }
@@ -189,6 +200,8 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
   @override
   Widget build(BuildContext context) {
     final state = _state;
+    final app = context.watch<AppState?>();
+    final balance = app != null && app.petLoaded ? app.points : state?.balance;
     final title = switch (widget.page) {
       PetCollectionPage.store => 'Pet Store',
       PetCollectionPage.packs => 'My Packs',
@@ -204,11 +217,11 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
           children: [
             PetSectionHeader(
               title: title,
-              trailing: state == null
+              trailing: balance == null
                   ? null
                   : Chip(
                       avatar: const Icon(Icons.diamond_outlined, size: 18),
-                      label: Text('${state.balance} gems'),
+                      label: Text('$balance gems'),
                     ),
             ),
             if (_busy) const LinearProgressIndicator(),
@@ -228,10 +241,16 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
                     const Text('Sign in to access pet packs and outfits.'),
                   if (state != null)
                     ...switch (widget.page) {
-                      PetCollectionPage.store => _store(state),
+                      PetCollectionPage.store => _store(state, balance!),
                       PetCollectionPage.packs => _packs(state),
                       PetCollectionPage.wardrobe => _wardrobe(state),
                     },
+                  if (widget.page == PetCollectionPage.store) ...[
+                    const SizedBox(height: 16),
+                    const Divider(),
+                    const SizedBox(height: 12),
+                    const PetGemStore(),
+                  ],
                 ],
               ),
             ),
@@ -242,7 +261,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
     );
   }
 
-  List<Widget> _store(PetPackState state) => [
+  List<Widget> _store(PetPackState state, int balance) => [
     _packWithIndex(),
     const SizedBox(height: 20),
     const Text(
@@ -251,24 +270,34 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
     ),
     const Text('One random cosmetic per pack. Duplicates are possible.'),
     const SizedBox(height: 12),
-    for (final quantity in [1, 5, 10])
-      Card(
-        child: ListTile(
-          title: Text(quantity == 1 ? '1 pack' : '$quantity packs'),
-          trailing: FilledButton(
-            onPressed: _busy || state.balance < quantity * packPrice
-                ? null
-                : () => _buy(quantity),
-            child: Text('${quantity * packPrice} gems'),
-          ),
-        ),
+    if (previewPetEconomy)
+      const Text(
+        'Pack pricing preview · Purchases are disabled in this preview.',
       ),
+    for (final entry in plannedPackPrices.entries)
+      _packOffer(entry, state, balance),
     TextButton.icon(
       onPressed: _busy ? null : () => _go(PetSectionTab.pack),
       icon: const Icon(Icons.backpack_outlined),
       label: Text('My Packs (${state.unopened})'),
     ),
   ];
+
+  Widget _packOffer(MapEntry<int, int> offer, PetPackState state, int balance) {
+    final quantity = offer.key;
+    final cost = previewPetEconomy ? offer.value : state.packPrices[quantity]!;
+    return Card(
+      child: ListTile(
+        title: Text(quantity == 1 ? '1 pack' : '$quantity packs'),
+        trailing: FilledButton(
+          onPressed: previewPetEconomy || _busy || balance < cost
+              ? null
+              : () => _buy(quantity),
+          child: Text('$cost gems'),
+        ),
+      ),
+    );
+  }
 
   List<Widget> _packs(PetPackState state) => [
     _packWithIndex(),

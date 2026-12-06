@@ -73,9 +73,9 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
   Widget _build(BuildContext context) {
     final state = context.watch<AppState>();
     final loading = state.classesBusy && state.classes.isEmpty;
-    // Do not show a made-up 0 before the live balance has arrived.
+    final gems = state.petLoaded ? state.points : null;
     final walletLoading =
-        state.hasPetBackend && !state.petLoaded && state.petError == null;
+        gems == null && state.hasPetBackend && state.petError == null;
     final error =
         state.classesError ??
         (_refreshFailed
@@ -159,7 +159,8 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
                   right: 16,
                   child: _hud(
                     PetLevel(completions),
-                    gems: loading || walletLoading ? null : state.points,
+                    gems: gems,
+                    walletLoading: walletLoading,
                     compact: hudCompact,
                   ),
                 ),
@@ -208,10 +209,19 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
     );
   }
 
-  Widget _hud(PetLevel level, {required int? gems, required bool compact}) {
+  Widget _hud(
+    PetLevel level, {
+    required int? gems,
+    required bool walletLoading,
+    required bool compact,
+  }) {
     final wallet = Row(
       mainAxisSize: MainAxisSize.min,
-      children: [_gems(gems), const SizedBox(width: 8), const AccountButton()],
+      children: [
+        _gems(gems, walletLoading),
+        const SizedBox(width: 8),
+        const AccountButton(),
+      ],
     );
     if (compact) {
       return Column(
@@ -286,8 +296,12 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
     ),
   );
 
-  Widget _gems(int? gems) => Semantics(
-    label: gems == null ? 'Gems loading' : '$gems gems',
+  Widget _gems(int? gems, bool loading) => Semantics(
+    label: loading
+        ? 'Gems loading'
+        : gems == null
+        ? 'Gems unavailable'
+        : '$gems gems',
     child: Container(
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -297,14 +311,14 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
         children: [
           const Icon(Icons.diamond, size: 18, color: AppColors.blue),
           const SizedBox(width: 4),
-          if (gems == null)
+          if (loading)
             const SizedBox.square(
               dimension: 18,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           else
             Text(
-              '$gems',
+              gems?.toString() ?? '—',
               style: const TextStyle(
                 color: AppColors.petInk,
                 fontSize: 15,

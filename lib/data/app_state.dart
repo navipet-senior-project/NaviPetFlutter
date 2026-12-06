@@ -112,6 +112,7 @@ class AppState extends ChangeNotifier {
   bool _petBusy = false;
   bool _petLoaded = false;
   int _petRefreshId = 0;
+  int _petBalanceRevision = 0;
   String? _petError;
   bool _checkingNearbyTasks = false;
   bool _classesBusy = false;
@@ -148,9 +149,15 @@ class AppState extends ChangeNotifier {
   List<PetCostume> get costumes => List.unmodifiable(_costumes);
   bool get hasPetBackend => _petGemsGateway != null;
 
-  void applyPackPurchaseBalance(String userId, int balance) {
+  int get petBalanceRevision => _petBalanceRevision;
+
+  void applyPackBalance(String userId, int balance, {int? readRevision}) {
     if (activeUser?.id != userId) return;
+    if (readRevision != null && _petBalanceRevision != readRevision) {
+      return;
+    }
     _petRefreshId++;
+    _petBalanceRevision++;
     _points = balance;
     _petLoaded = true;
     _petBusy = false;
@@ -419,7 +426,7 @@ class AppState extends ChangeNotifier {
             : kind == 'attend_online'
             ? 'Attend ${course.courseCode} online'
             : 'Prepare for ${course.courseCode}',
-        reward: kind == 'attend' ? 10 : 5,
+        reward: 5,
         done: _completionKeys.contains(
           dailyCompletionKey(course.id, date, kind),
         ),
@@ -605,18 +612,25 @@ class AppState extends ChangeNotifier {
       _petError = null;
       notifyListeners();
       try {
-        final results = await Future.wait<Object>([
-          gateway.getGems(),
-          gateway.getCostumes(),
+        await Future.wait<void>([
+          gateway.getGems().then((wallet) {
+            if (!current() || (canCommit != null && !canCommit())) return;
+            _petBalanceRevision++;
+            _points = wallet.balance;
+            _equippedOutfit = wallet.equippedOutfit;
+            _ownedOutfits = wallet.ownedOutfits;
+            _petLoaded = true;
+            notifyListeners();
+          }),
+          gateway.getCostumes().then(
+            (costumes) {
+              if (!current() || (canCommit != null && !canCommit())) return;
+              _costumes = costumes;
+            },
+            // A legacy catalog failure should not prevent balance updates.
+            onError: (Object _, StackTrace _) {},
+          ),
         ]);
-        if (!current() || (canCommit != null && !canCommit())) return;
-        final wallet = results[0] as PetWallet;
-        _points = wallet.balance;
-        _equippedOutfit = wallet.equippedOutfit;
-        _ownedOutfits = wallet.ownedOutfits;
-        _costumes = results[1] as List<PetCostume>;
-        _petLoaded = true;
-        notifyListeners();
       } catch (error) {
         if (current()) {
           _petError = error.toString();
@@ -633,6 +647,7 @@ class AppState extends ChangeNotifier {
     final client = _supabase;
     final userId = client?.auth.currentUser?.id;
     if (client == null || userId == null) return;
+    final refreshId = ++_petRefreshId;
     final wallet = await client
         .from('point_wallets')
         .select('balance, equipped_outfit')
@@ -643,8 +658,14 @@ class AppState extends ChangeNotifier {
         .select('outfit_id')
         .eq('user_id', userId);
     final current = client.auth.currentUser?.id;
-    if (current != userId || (canCommit != null && !canCommit())) return;
+    if (current != userId ||
+        refreshId != _petRefreshId ||
+        (canCommit != null && !canCommit())) {
+      return;
+    }
+    _petBalanceRevision++;
     _points = (wallet?['balance'] as num?)?.toInt() ?? 0;
+    _petLoaded = true;
     _equippedOutfit = wallet?['equipped_outfit'] as String?;
     _ownedOutfits = (purchases as List<dynamic>)
         .map((row) => (row as Map<String, dynamic>)['outfit_id'].toString())
@@ -1361,6 +1382,7 @@ class AppState extends ChangeNotifier {
   /// its busy flag, cannot leak into the next session.
   void _resetPetLoad() {
     _petRefreshId++;
+    _petBalanceRevision++;
     _petBusy = false;
     _petLoaded = false;
     _petError = null;
