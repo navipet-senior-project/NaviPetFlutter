@@ -13,6 +13,7 @@ import '../widgets/account_button.dart';
 import '../widgets/class_detail_sheet.dart';
 import '../widgets/class_editor_sheet.dart';
 import '../widgets/schedule_calendar.dart';
+import '../widgets/sticker.dart';
 
 class ChecklistScreen extends StatefulWidget {
   const ChecklistScreen({super.key, this.focusDailyTasks = false});
@@ -26,7 +27,7 @@ class ChecklistScreen extends StatefulWidget {
 class _ChecklistScreenState extends State<ChecklistScreen> {
   // Set on the label, not through ButtonStyle.textStyle, which would replace
   // the theme's label style and drop the brand font.
-  static const _buttonLabel = TextStyle(fontWeight: FontWeight.w700);
+  static final _buttonLabel = NaviText.display(16);
 
   DateTime _selectedDate = DateTime.now();
   CalendarView _view = CalendarView.week;
@@ -79,15 +80,21 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
       });
     }
     return Scaffold(
-      backgroundColor: AppColors.screenBg,
+      backgroundColor: NaviColors.shallows,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        leading: IconButton(
-          onPressed: () =>
-              context.canPop() ? context.pop() : context.go('/map'),
-          icon: const Icon(Icons.arrow_back),
+        backgroundColor: NaviColors.shallows,
+        surfaceTintColor: Colors.transparent,
+        leadingWidth: 64,
+        leading: Align(
+          alignment: Alignment.centerRight,
+          child: StickerIconButton(
+            icon: Icons.arrow_back_rounded,
+            tooltip: 'Back',
+            onPressed: () =>
+                context.canPop() ? context.pop() : context.go('/map'),
+          ),
         ),
-        title: const Text('Calendar'),
+        title: Text('Calendar', style: NaviText.display(26)),
         actions: [const AccountButton(), const SizedBox(width: 8)],
       ),
       body: RefreshIndicator(
@@ -150,7 +157,10 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
             ),
             const SizedBox(height: AppSpacing.md),
             if (tasks.isEmpty)
-              const Text('Add a class to create personalized daily tasks.')
+              Text(
+                'Add a class to create personalized daily tasks.',
+                style: NaviText.body(14, color: NaviColors.muted),
+              )
             else
               _taskList(context, state, tasks),
           ],
@@ -172,7 +182,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     children: [
       Expanded(
         child: SegmentedButton<CalendarView>(
-          segments: const [
+          segments: [
             ButtonSegment(
               value: CalendarView.week,
               label: Text('Week', style: _buttonLabel),
@@ -190,11 +200,11 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
           showSelectedIcon: false,
           onSelectionChanged: (views) => setState(() => _view = views.first),
           style: SegmentedButton.styleFrom(
-            backgroundColor: Colors.white,
-            foregroundColor: AppColors.petInk,
-            selectedBackgroundColor: AppColors.petInk,
-            selectedForegroundColor: Colors.white,
-            side: const BorderSide(color: AppColors.cardBorder),
+            backgroundColor: NaviColors.white,
+            foregroundColor: NaviColors.ink,
+            selectedBackgroundColor: NaviColors.gold,
+            selectedForegroundColor: NaviColors.ink,
+            side: const BorderSide(color: NaviColors.ink, width: 2.5),
             visualDensity: VisualDensity.compact,
           ),
         ),
@@ -211,12 +221,9 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
         AppSpacing.lg,
         AppSpacing.sm,
         AppSpacing.lg,
-        AppSpacing.sm,
+        AppSpacing.md,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.divider)),
-      ),
+      color: NaviColors.shallows,
       child: Row(
         children: [
           Expanded(
@@ -224,67 +231,38 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
               today == 0
                   ? 'No classes today'
                   : '$today ${today == 1 ? 'class' : 'classes'} today',
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.labelInk,
-                fontWeight: FontWeight.w600,
-              ),
+              style: NaviText.body(14, color: NaviColors.muted),
             ),
           ),
-          FilledButton.icon(
-            onPressed: () => _edit(context),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.yellow,
-              foregroundColor: AppColors.petInk,
-              minimumSize: const Size(0, 40),
+          Container(
+            margin: const EdgeInsets.only(bottom: 4),
+            decoration: Sticker.box(
+              color: NaviColors.gold,
+              radius: 22,
+              depth: 4,
             ),
-            icon: const Icon(Icons.add, size: 18),
-            label: const Text('Add class', style: _buttonLabel),
+            child: FilledButton.icon(
+              onPressed: () => _edit(context),
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.transparent,
+                shadowColor: Colors.transparent,
+                foregroundColor: NaviColors.ink,
+                minimumSize: const Size(0, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(22),
+                ),
+              ),
+              icon: const Icon(Icons.add_rounded, size: 22),
+              label: Text('Add class', style: _buttonLabel),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _intro(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppSpacing.md,
-      vertical: 10,
-    ),
-    decoration: BoxDecoration(
-      color: AppColors.petInk,
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: const Row(
-      children: [
-        CircleAvatar(
-          radius: 22,
-          backgroundColor: AppColors.yellow,
-          backgroundImage: AssetImage('assets/images/shark_side.png'),
-        ),
-        SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Your class journey',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
-                ),
-              ),
-              SizedBox(height: 2),
-              Text(
-                'Complete class-aware tasks to grow your achievements.',
-                style: TextStyle(color: Color(0xFFD9E6F4), fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
+  Widget _intro(BuildContext context) => const SharkTip(
+    text: 'Complete class-aware tasks to grow your achievements.',
   );
 
   Widget _sectionTitle(String title, String detail) => Row(
@@ -294,45 +272,30 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
         child: Text(
           title,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppColors.petInk,
-          ),
+          style: NaviText.display(22),
         ),
       ),
       const SizedBox(width: AppSpacing.sm),
-      Text(
-        detail,
-        style: const TextStyle(fontSize: 13, color: AppColors.muted),
-      ),
+      Text(detail, style: NaviText.body(14, color: NaviColors.muted)),
     ],
   );
 
-  Widget _emptyClasses(BuildContext context) => Material(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(14),
-    child: InkWell(
-      onTap: () => _edit(context),
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.cardBorder),
-        ),
-        child: const Column(
+  Widget _emptyClasses(BuildContext context) => GestureDetector(
+    onTap: () => _edit(context),
+    child: StickerCard(
+      color: NaviColors.white,
+      padding: const EdgeInsets.all(22),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
           children: [
-            Icon(Icons.school_outlined, size: 38, color: AppColors.petInk),
-            SizedBox(height: 8),
-            Text(
-              'Add your first class',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
+            const Icon(Icons.school_rounded, size: 38, color: NaviColors.ink),
+            const SizedBox(height: 8),
+            Text('Add your first class', style: NaviText.display(18)),
             Text(
               'Your tasks, achievements, and nearby places will adapt automatically.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.muted, fontSize: 13),
+              style: NaviText.body(14, color: NaviColors.muted),
             ),
           ],
         ),
@@ -342,91 +305,65 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
 
   Widget _achievementCard(BuildContext context, CourseClass course, int count) {
     final progress = count.clamp(0, ClassDetailSheet.goal);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: AppShadows.soft,
-      ),
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _showClass(context, course),
-          splashColor: AppColors.yellow.withValues(alpha: .25),
-          highlightColor: AppColors.accentSoft,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return GestureDetector(
+      onTap: () => _showClass(context, course),
+      child: StickerCard(
+        color: NaviColors.white,
+        depth: 4,
+        radius: 20,
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Row(
-                  children: [
-                    Icon(
-                      course.isOnline
-                          ? Icons.videocam_outlined
-                          : Icons.workspace_premium_outlined,
-                      size: 20,
-                      color: AppColors.petInk,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        course.courseCode,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                          color: AppColors.petInk,
-                        ),
-                      ),
-                    ),
-                  ],
+                Icon(
+                  course.isOnline
+                      ? Icons.videocam_rounded
+                      : Icons.workspace_premium_rounded,
+                  size: 20,
+                  color: NaviColors.ink,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  course.courseName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.labelInk,
-                    fontSize: 13,
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    course.courseCode,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: NaviText.display(16),
                   ),
-                ),
-                const Spacer(),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: LinearProgressIndicator(
-                          value: progress / ClassDetailSheet.goal,
-                          minHeight: 8,
-                          color: AppColors.yellow,
-                          backgroundColor: AppColors.cardBorder,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Text(
-                      '$progress/${ClassDetailSheet.goal}',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.petInk,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '$count ${count == 1 ? 'task' : 'tasks'} completed',
-                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 2),
+            Text(
+              course.courseName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: NaviText.body(13, color: NaviColors.muted),
+            ),
+            const Spacer(),
+            Row(
+              children: [
+                Expanded(
+                  child: XpBar(
+                    value: progress / ClassDetailSheet.goal,
+                    height: 14,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  '$progress/${ClassDetailSheet.goal}',
+                  style: NaviText.display(14),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '$count ${count == 1 ? 'task' : 'tasks'} completed',
+              style: NaviText.body(12, color: NaviColors.muted),
+            ),
+          ],
         ),
       ),
     );
@@ -436,12 +373,9 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     BuildContext context,
     AppState state,
     List<DailyClassTask> tasks,
-  ) => Container(
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      boxShadow: AppShadows.soft,
-    ),
+  ) => StickerCard(
+    color: NaviColors.white,
+    padding: const EdgeInsets.symmetric(vertical: 4),
     child: Column(
       children: [
         for (var index = 0; index < tasks.length; index++) ...[
@@ -449,12 +383,13 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
             onTap: () => _handleTask(context, state, tasks[index]),
             leading: Checkbox(
               value: tasks[index].done,
-              activeColor: AppColors.petInk,
+              activeColor: NaviColors.ink,
+              side: const BorderSide(color: NaviColors.ink, width: 2.5),
               onChanged: (_) => _handleTask(context, state, tasks[index]),
             ),
             title: Text(
               tasks[index].label,
-              style: TextStyle(
+              style: NaviText.body(16).copyWith(
                 decoration: tasks[index].done
                     ? TextDecoration.lineThrough
                     : null,
@@ -465,14 +400,16 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                     'Online session: ${_durationLabel(state.onlineSessionDuration(tasks[index].course.id))} / ${_durationLabel(state.onlineSessionRequirement(tasks[index].course))} required',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    style: NaviText.body(13, color: NaviColors.muted),
                   )
                 : Text(
                     '${tasks[index].course.startLabel} · ${tasks[index].course.courseName}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    style: NaviText.body(13, color: NaviColors.muted),
                   ),
             trailing: tasks[index].done
-                ? const Icon(Icons.check_circle, color: AppColors.green)
+                ? const Icon(Icons.check_circle_rounded, color: NaviColors.kelp)
                 : tasks[index].kind == 'attend_online'
                 ? TextButton(
                     onPressed: () async {
@@ -503,14 +440,22 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                       state.onlineSessionStarted(tasks[index].course.id)
                           ? 'Claim'
                           : 'Start',
+                      style: NaviText.display(16),
                     ),
                   )
-                : Text(
-                    '${dailyTaskRewardLabel(tasks[index].reward, received: false)} 💎',
-                    style: const TextStyle(
-                      color: AppColors.gemInk,
-                      fontWeight: FontWeight.w700,
-                    ),
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        dailyTaskRewardLabel(
+                          tasks[index].reward,
+                          received: false,
+                        ),
+                        style: NaviText.display(15),
+                      ),
+                      const SizedBox(width: 4),
+                      const GemIcon(),
+                    ],
                   ),
           ),
           if (index < tasks.length - 1) const Divider(height: 1, indent: 64),

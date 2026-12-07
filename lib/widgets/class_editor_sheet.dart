@@ -9,6 +9,7 @@ import '../data/mapbox_config.dart';
 import '../data/mapbox_navigation_service.dart';
 import '../data/navigation_models.dart';
 import '../theme/app_theme.dart';
+import 'sticker.dart';
 
 /// Opens the editor for [course], or for a new class when it is null.
 void showClassEditorSheet(BuildContext context, [CourseClass? course]) {
@@ -16,7 +17,11 @@ void showClassEditorSheet(BuildContext context, [CourseClass? course]) {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: AppColors.surface,
+    backgroundColor: NaviColors.paper,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      side: BorderSide(color: NaviColors.ink, width: Sticker.border),
+    ),
     builder: (_) => ChangeNotifierProvider.value(
       value: context.read<AppState>(),
       child: ClassEditorSheet(course: course),
@@ -196,7 +201,7 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
                   width: 42,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.cardBorder,
+                    color: NaviColors.ink,
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -204,11 +209,7 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
               const SizedBox(height: 18),
               Text(
                 widget.course == null ? 'Add a class' : 'Edit class',
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.petInk,
-                ),
+                style: NaviText.display(26),
               ),
               const SizedBox(height: 16),
               if (!_isOnline)
@@ -233,14 +234,23 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
               const SizedBox(height: 12),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Online class'),
+                title: Text(
+                  'Online class',
+                  style: NaviText.body(16, weight: FontWeight.w800),
+                ),
                 subtitle: Text(
                   _isOnline
                       ? 'No campus location needed'
                       : 'Use your location to check attendance',
+                  style: NaviText.body(
+                    13,
+                    weight: FontWeight.w600,
+                    color: NaviColors.muted,
+                  ),
                 ),
                 value: _isOnline,
-                activeThumbColor: AppColors.petInk,
+                activeThumbColor: NaviColors.ink,
+                activeTrackColor: NaviColors.kelp,
                 onChanged: (value) => setState(() {
                   _isOnline = value;
                   if (value) {
@@ -250,9 +260,9 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
                 }),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Meeting days',
-                style: TextStyle(fontWeight: FontWeight.w600),
+                style: NaviText.body(16, weight: FontWeight.w800),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -260,9 +270,14 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
                 children: List.generate(7, (index) {
                   final day = index + 1;
                   return ChoiceChip(
-                    label: Text(_dayNames[index]),
+                    label: Text(_dayNames[index], style: NaviText.display(16)),
                     selected: _weekdays.contains(day),
-                    selectedColor: AppColors.yellow,
+                    showCheckmark: false,
+                    selectedColor: NaviColors.gold,
+                    backgroundColor: NaviColors.white,
+                    side: const BorderSide(color: NaviColors.ink, width: 2.5),
+                    shape: const CircleBorder(),
+                    padding: const EdgeInsets.all(8),
                     onSelected: (selected) => setState(() {
                       selected ? _weekdays.add(day) : _weekdays.remove(day);
                     }),
@@ -272,8 +287,11 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
               const SizedBox(height: 12),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.schedule, color: AppColors.petInk),
-                title: const Text('Start time'),
+                leading: const Icon(Icons.schedule, color: NaviColors.ink),
+                title: Text(
+                  'Start time',
+                  style: NaviText.body(16, weight: FontWeight.w800),
+                ),
                 trailing: TextButton(
                   onPressed: () async {
                     final value = await showTimePicker(
@@ -282,13 +300,19 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
                     );
                     if (value != null) setState(() => _time = value);
                   },
-                  child: Text(_time.format(context)),
+                  child: Text(
+                    _time.format(context),
+                    style: NaviText.display(17),
+                  ),
                 ),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.schedule, color: AppColors.petInk),
-                title: const Text('End time'),
+                leading: const Icon(Icons.schedule, color: NaviColors.ink),
+                title: Text(
+                  'End time',
+                  style: NaviText.body(16, weight: FontWeight.w800),
+                ),
                 trailing: TextButton(
                   onPressed: () async {
                     final value = await showTimePicker(
@@ -297,36 +321,24 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
                     );
                     if (value != null) setState(() => _endTime = value);
                   },
-                  child: Text(_endTime.format(context)),
+                  child: Text(
+                    _endTime.format(context),
+                    style: NaviText.display(17),
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
               if (widget.course != null) ...[
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _saving ? null : _delete,
-                    icon: const Icon(Icons.delete_outline),
-                    label: const Text('Delete class'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.danger,
-                      side: const BorderSide(color: AppColors.danger),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                  ),
+                StickerButton.secondary(
+                  label: 'Delete class',
+                  icon: Icons.delete_outline,
+                  onPressed: _saving ? null : _delete,
                 ),
                 const SizedBox(height: 8),
               ],
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: _saving ? null : _save,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.petInk,
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                  ),
-                  child: Text(_saving ? 'Saving class…' : 'Save class'),
-                ),
+              StickerButton(
+                label: _saving ? 'Saving class…' : 'Save class',
+                onPressed: _saving ? null : _save,
               ),
             ],
           ),
@@ -341,6 +353,11 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        backgroundColor: NaviColors.paper,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: NaviColors.ink, width: Sticker.border),
+        ),
         title: const Text('Delete class?'),
         content: Text('Remove ${course.courseCode} from your schedule?'),
         actions: [
@@ -349,7 +366,7 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            style: FilledButton.styleFrom(backgroundColor: NaviColors.danger),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Delete'),
           ),
@@ -374,6 +391,12 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
 
   int _toMinutes(TimeOfDay value) => value.hour * 60 + value.minute;
 
+  OutlineInputBorder _border(double width, [Color color = NaviColors.ink]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: color, width: width),
+      );
+
   Widget _field(
     TextEditingController controller,
     String label,
@@ -384,10 +407,19 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
       controller: controller,
       validator: required ? _required : null,
       textCapitalization: TextCapitalization.words,
+      style: NaviText.body(16),
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        filled: true,
+        fillColor: NaviColors.white,
+        labelStyle: NaviText.body(14, color: NaviColors.muted),
+        floatingLabelStyle: NaviText.body(14, weight: FontWeight.w800),
+        border: _border(2.5),
+        enabledBorder: _border(2.5),
+        focusedBorder: _border(3.5),
+        errorBorder: _border(2.5, NaviColors.danger),
+        focusedErrorBorder: _border(3.5, NaviColors.danger),
       ),
     );
   }
