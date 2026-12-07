@@ -138,7 +138,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                   crossAxisCount: 2,
                   mainAxisSpacing: AppSpacing.md,
                   crossAxisSpacing: AppSpacing.md,
-                  mainAxisExtent: 128,
+                  mainAxisExtent: 140,
                 ),
                 itemCount: state.classes.length,
                 itemBuilder: (_, index) => _achievementCard(

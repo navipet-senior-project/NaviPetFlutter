@@ -229,7 +229,7 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
         children: [
           Row(children: [const Spacer(), wallet]),
           const SizedBox(height: 8),
-          _levelChip(level),
+          _levelChip(level, showBar: false),
         ],
       );
     }
@@ -242,7 +242,8 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
     );
   }
 
-  Widget _levelChip(PetLevel level) => Semantics(
+  // The XP bar is dropped in the compact HUD so large text still fits.
+  Widget _levelChip(PetLevel level, {bool showBar = true}) => Semantics(
     container: true,
     label:
         'Level ${level.level}, ${level.current} of ${PetLevel.perLevel} '
@@ -274,8 +275,10 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            XpBar(value: level.progress, height: 14),
+            if (showBar) ...[
+              const SizedBox(height: 4),
+              XpBar(value: level.progress, height: 14),
+            ],
           ],
         ),
       ),
