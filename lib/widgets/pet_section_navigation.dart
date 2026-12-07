@@ -52,18 +52,25 @@ class PetSectionHeader extends StatelessWidget {
           child: SizedBox(
             width: 48,
             height: 48,
-            child: OutlinedButton(
-              onPressed: () => returnToPetHome(context),
-              style: OutlinedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: AppColors.petInk,
-                side: const BorderSide(color: AppColors.petInk, width: 2),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+            child: GestureDetector(
+              onTap: () => returnToPetHome(context),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 3),
+                decoration: BoxDecoration(
+                  color: NaviColors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: NaviColors.ink,
+                    width: Sticker.border,
+                  ),
+                  boxShadow: Sticker.shadow(3),
                 ),
-                padding: EdgeInsets.zero,
+                child: const Icon(
+                  Icons.chevron_left_rounded,
+                  size: 28,
+                  color: NaviColors.ink,
+                ),
               ),
-              child: const Icon(Icons.chevron_left, size: 26),
             ),
           ),
         ),
@@ -73,15 +80,7 @@ class PetSectionHeader extends StatelessWidget {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(
-              title,
-              maxLines: 1,
-              style: const TextStyle(
-                color: AppColors.petInk,
-                fontSize: 24,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
+            child: Text(title, maxLines: 1, style: NaviText.display(26)),
           ),
         ),
         if (trailing != null) ...[
@@ -99,9 +98,9 @@ class PetSectionSideNavigation extends StatelessWidget {
   final PetSectionTab active;
 
   static const _tabs = [
-    (PetSectionTab.pack, 'Pack', Icons.backpack_outlined),
-    (PetSectionTab.shop, 'Shop', Icons.storefront_outlined),
-    (PetSectionTab.customize, 'Customize', Icons.checkroom_outlined),
+    (PetSectionTab.pack, 'Pack', Icons.backpack_rounded),
+    (PetSectionTab.shop, 'Shop', Icons.storefront_rounded),
+    (PetSectionTab.customize, 'Customize', Icons.checkroom_rounded),
   ];
 
   @override
@@ -115,7 +114,7 @@ class PetSectionSideNavigation extends StatelessWidget {
         children: [
           for (final (tab, label, icon) in _tabs)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
+              padding: const EdgeInsets.only(top: 4, bottom: 8),
               child: _tab(context, tab: tab, label: label, icon: icon),
             ),
         ],
@@ -153,20 +152,14 @@ class PetSectionSideNavigation extends StatelessWidget {
               height: 48,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white,
+                color: selected ? NaviColors.gold : NaviColors.white,
                 border: Border.all(
-                  color: selected ? AppColors.yellowInk : Colors.white,
-                  width: 2,
+                  color: NaviColors.ink,
+                  width: Sticker.border,
                 ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x2600244E),
-                    offset: Offset(0, 2),
-                    blurRadius: 8,
-                  ),
-                ],
+                boxShadow: Sticker.shadow(3),
               ),
-              child: Icon(icon, size: 22, color: AppColors.petInk),
+              child: Icon(icon, size: 22, color: NaviColors.ink),
             ),
           ),
         ),

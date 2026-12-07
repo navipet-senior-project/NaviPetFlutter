@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'sticker.dart';
 
 class PetGemStore extends StatelessWidget {
   const PetGemStore({super.key});
@@ -18,18 +19,19 @@ class PetGemStore extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Gems',
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900),
-        ),
+        Text('Gems', style: NaviText.display(26)),
         const SizedBox(height: 4),
-        const Text('Preview · Gem purchases are coming soon'),
+        Text(
+          'Preview · Gem purchases are coming soon',
+          style: NaviText.body(
+            14,
+            weight: FontWeight.w600,
+            color: NaviColors.muted,
+          ),
+        ),
         const SizedBox(height: 12),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -47,36 +49,39 @@ class PetGemStore extends StatelessWidget {
                 for (final (index, (quantity, price)) in _offers.indexed)
                   SizedBox(
                     width: width,
-                    child: Card(
-                      margin: EdgeInsets.zero,
-                      color: colors.surfaceContainerLow,
+                    child: StickerCard(
+                      radius: 20,
+                      depth: 4,
+                      padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
                       child: Semantics(
                         label: '$quantity gems, $price US dollars',
                         excludeSemantics: true,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
-                          child: Column(
-                            children: [
-                              _GemBundleArt(tier: index),
-                              const SizedBox(height: 3),
-                              Text(
-                                quantity,
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w900),
+                        child: Column(
+                          children: [
+                            _GemBundleArt(tier: index),
+                            const SizedBox(height: 3),
+                            Text(quantity, style: NaviText.display(18)),
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 3,
                               ),
-                              const Divider(
-                                height: 14,
-                                indent: 6,
-                                endIndent: 6,
+                              decoration: BoxDecoration(
+                                color: NaviColors.gold,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: NaviColors.ink,
+                                  width: 2,
+                                ),
                               ),
-                              Text(
+                              child: Text(
                                 r'$'
                                 '$price',
-                                style: Theme.of(context).textTheme.labelLarge
-                                    ?.copyWith(fontWeight: FontWeight.w700),
+                                style: NaviText.display(14),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -118,7 +123,7 @@ class _GemBundleArt extends StatelessWidget {
               angle: i.isEven ? .12 * i : -.18 * i,
               child: Icon(
                 Icons.diamond,
-                color: i == 0 ? AppColors.blue : const Color(0xFF4E8ED4),
+                color: i == 0 ? NaviColors.sharkBlue : const Color(0xFF4E8ED4),
                 size: i == 0 ? 30 : 20,
               ),
             ),
