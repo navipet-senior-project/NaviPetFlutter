@@ -25,14 +25,15 @@ class TravelModeSelector extends StatelessWidget {
           child: ChoiceChip(
             selected: mode == selected,
             onSelected: (_) => onChanged(mode),
-            avatar: Icon(_icon(mode), size: 18),
+            avatar: Icon(_icon(mode), size: 18, color: NaviColors.ink),
             label: Text(mode.label),
-            labelStyle: TextStyle(
-              color: mode == selected ? AppColors.navy : AppColors.muted,
-              fontWeight: FontWeight.w700,
+            labelStyle: NaviText.display(14, weight: FontWeight.w600),
+            showCheckmark: false,
+            backgroundColor: NaviColors.white,
+            selectedColor: NaviColors.gold,
+            shape: const StadiumBorder(
+              side: BorderSide(color: NaviColors.ink, width: Sticker.border),
             ),
-            selectedColor: AppColors.accentSoft,
-            shape: const StadiumBorder(side: BorderSide(color: AppColors.line)),
           ),
         ),
     ],

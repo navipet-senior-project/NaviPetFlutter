@@ -10,6 +10,7 @@ import '../data/navigation_flow_controller.dart';
 import '../data/navigation_flow_state.dart';
 import '../theme/app_theme.dart';
 import 'campus_search_result_tile.dart';
+import 'sticker.dart';
 
 /// Full-height search surface drawn over the live map.
 class SearchOverlay extends StatefulWidget {
@@ -60,6 +61,11 @@ class SearchOverlay extends StatefulWidget {
 }
 
 class _SearchOverlayState extends State<SearchOverlay> {
+  static const _fieldBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.all(Radius.circular(26)),
+    borderSide: BorderSide(color: NaviColors.ink, width: Sticker.border),
+  );
+
   final _field = TextEditingController();
   final _focus = FocusNode();
 
@@ -108,7 +114,7 @@ class _SearchOverlayState extends State<SearchOverlay> {
     // plain ColoredBox in between blocks that (Flutter raises "ListTile
     // background color or ink splashes may be invisible" otherwise).
     return Material(
-      color: AppColors.screenBg,
+      color: NaviColors.shallows,
       child: Column(
         children: [
           SizedBox(height: padding.top + AppSpacing.sm),
@@ -116,19 +122,12 @@ class _SearchOverlayState extends State<SearchOverlay> {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             child: Row(
               children: [
-                Semantics(
-                  label: 'Close search',
-                  button: true,
-                  child: IconButton(
-                    tooltip: 'Close search',
-                    onPressed: widget.controller.back,
-                    icon: const Icon(Icons.arrow_back, color: AppColors.navy),
-                    constraints: const BoxConstraints(
-                      minWidth: 48,
-                      minHeight: 48,
-                    ),
-                  ),
+                StickerIconButton(
+                  tooltip: 'Close search',
+                  onPressed: widget.controller.back,
+                  icon: Icons.arrow_back_rounded,
                 ),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: TextField(
                     controller: _field,
@@ -140,11 +139,17 @@ class _SearchOverlayState extends State<SearchOverlay> {
                     // new text on that rebuild.
                     onChanged: widget.controller.queryChanged,
                     textInputAction: TextInputAction.search,
-                    style: const TextStyle(color: AppColors.navy),
+                    style: NaviText.body(17, weight: FontWeight.w800),
+                    cursorColor: NaviColors.ink,
                     decoration: InputDecoration(
                       hintText: 'Search campus',
+                      hintStyle: NaviText.body(
+                        17,
+                        weight: FontWeight.w800,
+                        color: NaviColors.muted,
+                      ),
                       filled: true,
-                      fillColor: AppColors.surface,
+                      fillColor: NaviColors.white,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.lg,
                       ),
@@ -155,7 +160,10 @@ class _SearchOverlayState extends State<SearchOverlay> {
                             tooltip: 'Open VEC indoor map',
                             onPressed: () =>
                                 context.push<void>('/buildings/vec'),
-                            icon: const Icon(Icons.map_outlined),
+                            icon: const Icon(
+                              Icons.map_outlined,
+                              color: NaviColors.ink,
+                            ),
                           ),
                           if (_field.text.isNotEmpty)
                             Semantics(
@@ -167,15 +175,17 @@ class _SearchOverlayState extends State<SearchOverlay> {
                                   _field.clear();
                                   widget.controller.queryChanged('');
                                 },
-                                icon: const Icon(Icons.close),
+                                icon: const Icon(
+                                  Icons.close_rounded,
+                                  color: NaviColors.ink,
+                                ),
                               ),
                             ),
                         ],
                       ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                        borderSide: const BorderSide(color: AppColors.line),
-                      ),
+                      border: _fieldBorder,
+                      enabledBorder: _fieldBorder,
+                      focusedBorder: _fieldBorder,
                     ),
                   ),
                 ),
@@ -187,10 +197,7 @@ class _SearchOverlayState extends State<SearchOverlay> {
             _pickErrorBanner(searching!.pickError!),
           if (search.status == CampusSearchStatus.loading ||
               search.status == CampusSearchStatus.typing)
-            const LinearProgressIndicator(
-              minHeight: 2,
-              color: AppColors.yellow,
-            ),
+            const LinearProgressIndicator(minHeight: 2, color: NaviColors.gold),
           Expanded(
             child: Padding(
               padding: EdgeInsets.only(bottom: keyboardInset),
@@ -252,13 +259,7 @@ class _SearchOverlayState extends State<SearchOverlay> {
                 AppSpacing.lg,
                 AppSpacing.sm,
               ),
-              child: Text(
-                _groupLabel(entry.key),
-                style: const TextStyle(
-                  color: AppColors.navy,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+              child: Text(_groupLabel(entry.key), style: NaviText.display(18)),
             ),
             for (final place in entry.value)
               CampusSearchResultTile(
@@ -280,23 +281,21 @@ class _SearchOverlayState extends State<SearchOverlay> {
     return ListView(
       padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
       children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg,
             AppSpacing.lg,
             AppSpacing.lg,
             AppSpacing.sm,
           ),
-          child: Text(
-            'Popular locations',
-            style: TextStyle(
-              color: AppColors.navy,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
+          child: Text('Popular locations', style: NaviText.display(18)),
         ),
         for (final place in popular) _placeTile(place),
-        const Divider(height: AppSpacing.xl),
+        Divider(
+          height: AppSpacing.xl,
+          thickness: 2,
+          color: NaviColors.ink.withValues(alpha: 0.15),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg,
@@ -307,17 +306,15 @@ class _SearchOverlayState extends State<SearchOverlay> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Recent searches',
-                style: TextStyle(
-                  color: AppColors.navy,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+              Text('Recent searches', style: NaviText.display(18)),
               if (recents.isNotEmpty)
                 TextButton(
                   onPressed: widget.controller.clearRecents,
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    foregroundColor: NaviColors.ink,
+                    textStyle: NaviText.body(14, weight: FontWeight.w800),
+                  ),
                   child: const Text('Clear all'),
                 ),
             ],
@@ -330,7 +327,7 @@ class _SearchOverlayState extends State<SearchOverlay> {
               alignment: Alignment.centerLeft,
               child: Text(
                 'No recent searches yet.',
-                style: TextStyle(color: AppColors.muted),
+                style: TextStyle(color: NaviColors.muted),
               ),
             ),
           )
@@ -369,16 +366,10 @@ class _SearchOverlayState extends State<SearchOverlay> {
     ),
     child: Row(
       children: [
-        const Icon(Icons.my_location, size: 18, color: AppColors.navy),
+        const Icon(Icons.my_location, size: 18, color: NaviColors.ink),
         const SizedBox(width: AppSpacing.sm),
-        const Expanded(
-          child: Text(
-            'Choose a starting point',
-            style: TextStyle(
-              color: AppColors.navy,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+        Expanded(
+          child: Text('Choose a starting point', style: NaviText.display(16)),
         ),
       ],
     ),
@@ -395,13 +386,13 @@ class _SearchOverlayState extends State<SearchOverlay> {
     ),
     child: Row(
       children: [
-        const Icon(Icons.error_outline, size: 18, color: AppColors.danger),
+        const Icon(Icons.error_outline, size: 18, color: NaviColors.danger),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Text(
             message,
             style: const TextStyle(
-              color: AppColors.danger,
+              color: NaviColors.danger,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -419,14 +410,14 @@ class _SearchOverlayState extends State<SearchOverlay> {
           Text(
             text,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.muted),
+            style: NaviText.body(16, color: NaviColors.muted),
           ),
           if (onRetry != null) ...[
             const SizedBox(height: AppSpacing.lg),
-            FilledButton(
+            StickerButton(
+              label: 'Try again',
               onPressed: onRetry,
-              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-              child: const Text('Try again'),
+              expand: false,
             ),
           ],
         ],

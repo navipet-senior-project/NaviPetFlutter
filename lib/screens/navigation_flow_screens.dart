@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../data/navigation_models.dart';
 import '../theme/app_theme.dart';
+import '../widgets/sticker.dart';
 
 const _navy = Color(0xFF001A3D);
 const _yellow = Color(0xFFFFCB05);
@@ -242,113 +243,76 @@ class CampusArrivalScreen extends StatelessWidget {
     final endingLabel = destination?.isBuildingAlternative == true
         ? 'Navigation ends at the building'
         : 'Navigation ends outdoors';
-    return _IndoorBackdrop(
-      child: SafeArea(
+    return Scaffold(
+      backgroundColor: NaviColors.shallows,
+      body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
             children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: Colors.white,
-                    child: IconButton(
-                      onPressed: () => context.go('/map'),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ),
-                  const Spacer(),
-                  _pill('NaviPet', Colors.white, _navy),
-                ],
+              Align(
+                alignment: Alignment.centerLeft,
+                child: StickerIconButton(
+                  tooltip: 'Close',
+                  onPressed: () => context.go('/map'),
+                  icon: Icons.close_rounded,
+                ),
               ),
               const Spacer(),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: AppShadows.card,
-                ),
+              StickerCard(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      "You've arrived!",
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: _navy,
+                    Transform.translate(
+                      offset: const Offset(0, -48),
+                      child: Image.asset(
+                        'assets/images/navipet-open.png',
+                        height: 120,
+                        fit: BoxFit.contain,
+                        semanticLabel: 'Your shark',
                       ),
                     ),
-                    SizedBox(height: 5),
+                    Transform.translate(
+                      offset: const Offset(0, -40),
+                      child: Text(
+                        "You've arrived!",
+                        style: NaviText.display(32),
+                      ),
+                    ),
                     Text(
                       canNavigateIndoors
                           ? 'Outdoor leg complete. Continue inside to ${destination!.name}.'
                           : endingLabel,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        color: Color(0xFF62656D),
-                        height: 1.45,
+                      textAlign: TextAlign.center,
+                      style: NaviText.body(
+                        16,
+                        color: NaviColors.muted,
+                        height: 1.4,
                       ),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 30),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Column(
-                  children: [
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: CircleAvatar(
-                        backgroundColor: Color(0xFFFFF4C8),
-                        child: Icon(
-                          Icons.check_circle_outline,
-                          color: Color(0xFF8B7000),
-                        ),
-                      ),
-                      title: Text(
-                        'Outdoor leg complete',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        canNavigateIndoors
-                            ? '${destination!.name} is still inside'
-                            : endingLabel,
-                      ),
-                    ),
-                    const Divider(),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     if (canNavigateIndoors)
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: () => context.push(
-                            '/navigation/localize',
-                            extra: destination,
-                          ),
-                          icon: const Icon(Icons.view_in_ar_outlined),
-                          label: const Text('Continue Indoors (AR)'),
-                          style: _filled(),
+                      StickerButton(
+                        label: 'Continue Indoors (AR)',
+                        icon: Icons.view_in_ar_outlined,
+                        onPressed: () => context.push(
+                          '/navigation/localize',
+                          extra: destination,
                         ),
                       )
                     else
-                      Text(endingLabel),
+                      Text(endingLabel, style: NaviText.body(15)),
                   ],
                 ),
               ),
               const SizedBox(height: 18),
-              const Text(
+              Text(
                 'ⓘ  Indoor AR positioning requires temporary access to your camera and motion sensors. GPS is inaccurate indoors.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF555861),
+                style: NaviText.body(
+                  12,
+                  weight: FontWeight.w600,
+                  color: NaviColors.muted,
                   height: 1.45,
                 ),
               ),

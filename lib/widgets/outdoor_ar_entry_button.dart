@@ -32,19 +32,25 @@ class OutdoorArEntryButton extends StatelessWidget {
       button: true,
       child: Tooltip(
         message: available ? 'Outdoor AR' : 'Outdoor AR unavailable',
-        child: Material(
-          color: Colors.white,
-          elevation: 3,
-          borderRadius: BorderRadius.circular(16),
-          child: InkWell(
-            onTap: onPressed,
-            borderRadius: BorderRadius.circular(16),
-            child: const SizedBox(
-              width: 112,
-              height: 56,
-              child: Center(
-                child: ExcludeSemantics(
-                  child: ArModeIcon(color: AppColors.navy, size: 40),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 4),
+          decoration: Sticker.box(
+            color: NaviColors.white,
+            radius: 20,
+            depth: 4,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: onPressed,
+              borderRadius: BorderRadius.circular(17),
+              child: const SizedBox(
+                width: 112,
+                height: 56,
+                child: Center(
+                  child: ExcludeSemantics(
+                    child: ArModeIcon(color: NaviColors.ink, size: 40),
+                  ),
                 ),
               ),
             ),

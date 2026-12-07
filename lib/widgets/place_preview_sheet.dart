@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/campus_place.dart';
 import '../data/navigation_flow_state.dart';
 import '../theme/app_theme.dart';
+import 'sticker.dart';
 
 /// Bottom card describing the selected place. It never starts navigation —
 /// the user must choose Directions.
@@ -26,18 +27,14 @@ class PlacePreviewSheet extends StatelessWidget {
       if (place.floorNumber != null) 'Floor ${place.floorNumber}',
     ];
 
-    return Material(
-      color: AppColors.surface,
-      borderRadius: const BorderRadius.vertical(
-        top: Radius.circular(AppRadius.lg),
-      ),
-      elevation: 8,
+    return Container(
+      decoration: Sticker.box(color: NaviColors.paper, radius: 28, depth: 5),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xl,
+          AppSpacing.lg,
           AppSpacing.md,
-          AppSpacing.xl,
-          AppSpacing.xl,
+          AppSpacing.lg,
+          AppSpacing.lg,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -46,10 +43,10 @@ class PlacePreviewSheet extends StatelessWidget {
             Center(
               child: Container(
                 width: 44,
-                height: 4,
+                height: 5,
                 decoration: BoxDecoration(
-                  color: AppColors.line,
-                  borderRadius: BorderRadius.circular(2),
+                  color: NaviColors.ink.withValues(alpha: 0.25),
+                  borderRadius: BorderRadius.circular(3),
                 ),
               ),
             ),
@@ -59,51 +56,37 @@ class PlacePreviewSheet extends StatelessWidget {
                 Expanded(
                   child: Text(
                     place.title,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.navy,
-                    ),
+                    style: NaviText.display(26, height: 1.15),
                   ),
                 ),
                 Semantics(
                   label: 'Close place details',
                   button: true,
-                  child: IconButton(
+                  child: StickerIconButton(
                     tooltip: 'Close place details',
                     onPressed: onClose,
-                    icon: const Icon(Icons.close, color: AppColors.muted),
-                    constraints: const BoxConstraints(
-                      minWidth: 48,
-                      minHeight: 48,
-                    ),
+                    icon: Icons.close_rounded,
                   ),
                 ),
               ],
             ),
             Text(
               subtitleParts.join(' · '),
-              style: const TextStyle(color: AppColors.muted),
+              style: NaviText.body(
+                15,
+                weight: FontWeight.w700,
+                color: NaviColors.muted,
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
             Align(
               alignment: Alignment.centerLeft,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.xs,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.accentSoft,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                ),
+              child: StickerPill(
+                color: NaviColors.swatchSun,
+                height: 30,
                 child: Text(
                   _typeLabel(place.type),
-                  style: const TextStyle(
-                    color: AppColors.amberInk,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: NaviText.display(13, weight: FontWeight.w600),
                 ),
               ),
             ),
@@ -112,15 +95,15 @@ class PlacePreviewSheet extends StatelessWidget {
               Row(
                 children: [
                   const Icon(
-                    Icons.info_outline,
+                    Icons.info_outline_rounded,
                     size: 18,
-                    color: AppColors.muted,
+                    color: NaviColors.muted,
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   const Expanded(
                     child: Text(
                       "We don't have a map pin for this place yet.",
-                      style: TextStyle(color: AppColors.muted),
+                      style: TextStyle(color: NaviColors.muted),
                     ),
                   ),
                 ],
@@ -131,26 +114,41 @@ class PlacePreviewSheet extends StatelessWidget {
               if (destination.footprint == null)
                 const Text(
                   'Building outline unavailable. Arrival uses the map marker.',
-                  style: TextStyle(color: AppColors.muted),
+                  style: TextStyle(color: NaviColors.muted),
                 ),
               if (destination.entranceCoordinate == null)
                 const Text(
                   'Directions use the map marker. A verified entrance is unavailable.',
-                  style: TextStyle(color: AppColors.muted),
+                  style: TextStyle(color: NaviColors.muted),
                 ),
             ],
             const SizedBox(height: AppSpacing.xl),
-            SizedBox(
-              height: 48,
-              child: FilledButton.icon(
-                onPressed: state.routable ? onDirections : null,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.navy,
-                  foregroundColor: Colors.white,
-                  shape: const StadiumBorder(),
+            // Kept as a FilledButton (tests inspect it), styled as a sticker.
+            Opacity(
+              opacity: state.routable ? 1 : 0.55,
+              child: Container(
+                height: 56,
+                margin: const EdgeInsets.only(bottom: 5),
+                decoration: Sticker.box(
+                  color: NaviColors.gold,
+                  radius: 22,
+                  depth: 5,
                 ),
-                icon: const Icon(Icons.directions_outlined),
-                label: const Text('Directions'),
+                child: FilledButton.icon(
+                  onPressed: state.routable ? onDirections : null,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    disabledBackgroundColor: Colors.transparent,
+                    foregroundColor: NaviColors.ink,
+                    disabledForegroundColor: NaviColors.ink,
+                    textStyle: NaviText.display(20),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(19),
+                    ),
+                  ),
+                  icon: const Icon(Icons.directions_walk_rounded),
+                  label: const Text('Directions'),
+                ),
               ),
             ),
           ],

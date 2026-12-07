@@ -5,6 +5,7 @@ import '../data/navigation_models.dart';
 import '../data/travel_mode.dart';
 import '../theme/app_theme.dart';
 import 'route_step_row.dart';
+import 'sticker.dart';
 import 'travel_mode_selector.dart';
 
 /// Collapsed: the summary and the primary action.
@@ -40,18 +41,14 @@ class RoutePreviewSheet extends StatelessWidget {
         ? 'Start route'
         : 'Preview route';
 
-    return Material(
-      color: AppColors.surface,
-      borderRadius: const BorderRadius.vertical(
-        top: Radius.circular(AppRadius.lg),
-      ),
-      elevation: 8,
+    return Container(
+      decoration: Sticker.box(color: NaviColors.paper, radius: 28, depth: 5),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xl,
+          AppSpacing.lg,
           AppSpacing.md,
-          AppSpacing.xl,
-          AppSpacing.xl,
+          AppSpacing.lg,
+          AppSpacing.lg,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -60,14 +57,14 @@ class RoutePreviewSheet extends StatelessWidget {
             Center(
               child: Container(
                 width: 44,
-                height: 4,
+                height: 5,
                 decoration: BoxDecoration(
-                  color: AppColors.line,
-                  borderRadius: BorderRadius.circular(2),
+                  color: NaviColors.ink.withValues(alpha: 0.25),
+                  borderRadius: BorderRadius.circular(3),
                 ),
               ),
             ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -77,15 +74,15 @@ class RoutePreviewSheet extends StatelessWidget {
                     children: [
                       Text(
                         route.durationLabel,
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.navy,
-                        ),
+                        style: NaviText.display(28, height: 1.1),
                       ),
                       Text(
                         route.distanceLabel,
-                        style: const TextStyle(color: AppColors.muted),
+                        style: NaviText.body(
+                          14,
+                          weight: FontWeight.w800,
+                          color: NaviColors.muted,
+                        ),
                       ),
                     ],
                   ),
@@ -99,17 +96,16 @@ class RoutePreviewSheet extends StatelessWidget {
                         textAlign: TextAlign.right,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.navy,
-                        ),
+                        style: NaviText.display(18),
                       ),
                       TextButton.icon(
                         onPressed: onEditOrigin,
                         style: TextButton.styleFrom(
                           minimumSize: const Size(48, 48),
+                          foregroundColor: NaviColors.ink,
+                          textStyle: NaviText.body(13, weight: FontWeight.w800),
                         ),
-                        icon: const Icon(Icons.swap_vert, size: 16),
+                        icon: const Icon(Icons.swap_vert_rounded, size: 16),
                         label: Text(
                           'From ${origin.label}',
                           maxLines: 1,
@@ -121,68 +117,63 @@ class RoutePreviewSheet extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.sm),
             TravelModeSelector(selected: plan.mode, onChanged: onModeChanged),
             for (final warning in plan.warnings) ...[
               const SizedBox(height: AppSpacing.md),
               Row(
                 children: [
                   const Icon(
-                    Icons.info_outline,
+                    Icons.info_outline_rounded,
                     size: 18,
-                    color: AppColors.muted,
+                    color: NaviColors.muted,
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
                       warning,
-                      style: const TextStyle(
-                        color: AppColors.muted,
-                        fontSize: 12,
+                      style: NaviText.body(
+                        13,
+                        weight: FontWeight.w700,
+                        color: NaviColors.muted,
                       ),
                     ),
                   ),
                 ],
               ),
             ],
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
+            // The shark speaks the next step in plain words.
+            if (!expanded && route.steps.isNotEmpty) ...[
+              SharkTip(text: route.steps.first.instruction, sharkSize: 44),
+              const SizedBox(height: AppSpacing.md),
+            ],
             Row(
               children: [
                 Expanded(
-                  child: SizedBox(
-                    height: 48,
-                    child: OutlinedButton(
-                      onPressed: onToggleSteps,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.navy,
-                        side: const BorderSide(color: AppColors.inputBorder),
-                        shape: const StadiumBorder(),
-                      ),
-                      child: Text(expanded ? 'Hide steps' : 'Steps'),
-                    ),
+                  flex: 2,
+                  child: StickerButton.secondary(
+                    label: expanded ? 'Hide steps' : 'Steps',
+                    onPressed: onToggleSteps,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
-                  flex: 2,
-                  child: SizedBox(
-                    height: 48,
-                    child: FilledButton(
-                      onPressed: onPrimary,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.navy,
-                        foregroundColor: Colors.white,
-                        shape: const StadiumBorder(),
-                      ),
-                      child: Text(primaryLabel),
-                    ),
+                  flex: 3,
+                  child: StickerButton(
+                    label: primaryLabel,
+                    onPressed: onPrimary,
                   ),
                 ),
               ],
             ),
             if (expanded) ...[
               const SizedBox(height: AppSpacing.lg),
-              const Divider(height: 1, color: AppColors.line),
+              Divider(
+                height: 1,
+                thickness: 2,
+                color: NaviColors.ink.withValues(alpha: 0.15),
+              ),
               Flexible(
                 child: ListView.builder(
                   shrinkWrap: true,
