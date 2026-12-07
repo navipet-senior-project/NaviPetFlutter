@@ -8,6 +8,8 @@ import 'package:image_picker/image_picker.dart';
 
 import '../data/avatar_crop_math.dart';
 import '../data/avatar_draft_controller.dart';
+import '../theme/app_theme.dart';
+import '../widgets/auth_widgets.dart';
 
 /// Side length of the uploaded avatar, in pixels.
 const avatarOutputSize = 512;
@@ -214,7 +216,7 @@ class _AvatarCropScreenState extends State<AvatarCropScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: NaviColors.ink,
       body: LayoutBuilder(
         builder: (context, constraints) {
           _viewport = constraints.biggest;
@@ -267,49 +269,47 @@ class _AvatarCropScreenState extends State<AvatarCropScreen> {
               SafeArea(
                 child: Column(
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Text(
-                        'Drag and pinch to position your photo',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.white, fontSize: 15),
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        decoration: Sticker.box(
+                          color: NaviColors.white,
+                          radius: 16,
+                          depth: 3,
+                        ),
+                        child: Text(
+                          'Drag and pinch to position your photo',
+                          textAlign: TextAlign.center,
+                          style: NaviText.body(15),
+                        ),
                       ),
                     ),
                     const Spacer(),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          TextButton(
-                            onPressed: _encoding
-                                ? null
-                                : () => Navigator.of(context).pop(),
-                            style: TextButton.styleFrom(
-                              foregroundColor: Colors.white,
+                          Expanded(
+                            child: AuthStickerButton(
+                              label: 'Cancel',
+                              secondary: true,
+                              onPressed: _encoding
+                                  ? null
+                                  : () => Navigator.of(context).pop(),
                             ),
-                            child: const Text('Cancel'),
                           ),
-                          if (_encoding)
-                            const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 20),
-                              child: SizedBox.square(
-                                dimension: 24,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2.5,
-                                ),
-                              ),
-                            )
-                          else
-                            FilledButton(
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: AuthStickerButton(
+                              label: 'Done',
+                              busy: _encoding,
                               onPressed: _done,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: Colors.black,
-                              ),
-                              child: const Text('Done'),
                             ),
+                          ),
                         ],
                       ),
                     ),
@@ -356,14 +356,14 @@ class _CropPainter extends CustomPainter {
         ..fillType = PathFillType.evenOdd
         ..addRect(Offset.zero & size)
         ..addOval(circle),
-      Paint()..color = Colors.black.withValues(alpha: .6),
+      Paint()..color = NaviColors.ink.withValues(alpha: .7),
     );
     canvas.drawOval(
       circle,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..color = Colors.white,
+        ..strokeWidth = 3
+        ..color = NaviColors.gold,
     );
   }
 

@@ -19,14 +19,10 @@ class AccountButton extends StatelessWidget {
       onPressed: () => context.push('/account'),
       icon: ProfileAvatar(
         name: user?.name ?? '?',
-        color: user?.avatarColor ?? AppColors.amber,
+        color: user?.avatarColor ?? NaviColors.gold,
         imageUrl: user?.avatarUrl,
-        size: 30,
-        initialStyle: const TextStyle(
-          color: Colors.white,
-          fontSize: 14,
-          fontWeight: FontWeight.w900,
-        ),
+        size: 32,
+        initialStyle: NaviText.display(15),
         onImageError: state.reportAvatarLoadFailed,
       ),
     );
