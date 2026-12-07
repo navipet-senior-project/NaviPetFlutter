@@ -1206,18 +1206,19 @@ class _PetPackRevealState extends State<PetPackReveal>
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: _revealBackground,
-    body: SafeArea(
-      child: AnimatedBuilder(
-        animation: _timeline,
-        builder: (context, _) {
-          final t = _opened ? _timeline.value * 100 : 0.0;
-          final done = t >= _done - .001;
-          final flash = _flash(t);
-          return ColoredBox(
-            color: Color.alphaBlend(
-              Colors.white.withValues(alpha: flash),
-              _revealBackground,
-            ),
+    body: AnimatedBuilder(
+      animation: _timeline,
+      builder: (context, _) {
+        final t = _opened ? _timeline.value * 100 : 0.0;
+        final done = t >= _done - .001;
+        final flash = _flash(t);
+        return ColoredBox(
+          color: Color.alphaBlend(
+            Colors.white.withValues(alpha: flash),
+            _revealBackground,
+          ),
+          // Inside the colour so the flash also covers the screen edges.
+          child: SafeArea(
             child: Column(
               children: [
                 Expanded(
@@ -1264,9 +1265,9 @@ class _PetPackRevealState extends State<PetPackReveal>
                 ),
               ],
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     ),
   );
 }
