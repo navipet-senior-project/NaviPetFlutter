@@ -176,7 +176,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   const SizedBox(height: 12),
                   const SharkTip(
-                    text: 'Join the pack! Fill out the details below to get started.',
+                    text:
+                        'Join the pack! Fill out the details below to get started.',
                   ),
                   const SizedBox(height: 20),
                   if (_statusMessage != null) ...[
@@ -255,7 +256,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           errorText: _passwordError,
                           trailing: _eye(
                             _showPassword,
-                            () => setState(() => _showPassword = !_showPassword),
+                            () =>
+                                setState(() => _showPassword = !_showPassword),
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -279,7 +281,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           trailing: _eye(
                             _showConfirmPassword,
                             () => setState(
-                              () => _showConfirmPassword = !_showConfirmPassword,
+                              () =>
+                                  _showConfirmPassword = !_showConfirmPassword,
                             ),
                           ),
                         ),
@@ -410,10 +413,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         const Icon(Icons.info_outline, size: 14, color: NaviColors.danger),
         const SizedBox(width: 4),
         Expanded(
-          child: Text(
-            text,
-            style: NaviText.body(12, color: NaviColors.danger),
-          ),
+          child: Text(text, style: NaviText.body(12, color: NaviColors.danger)),
         ),
       ],
     ),

@@ -27,7 +27,9 @@ void main() {
     expect(find.text('Locations'), findsOneWidget);
   });
 
-  testWidgets('each active tab gets the same ink-outlined gold pill', (tester) async {
+  testWidgets('each active tab gets the same ink-outlined gold pill', (
+    tester,
+  ) async {
     for (final (tab, label) in [
       (NaviTab.menu, 'Calendar'),
       (NaviTab.pets, 'Pet'),

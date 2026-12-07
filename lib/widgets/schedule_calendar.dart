@@ -242,9 +242,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: selected
-                                ? NaviColors.ink
-                                : NaviColors.muted,
+                            color: selected ? NaviColors.ink : NaviColors.muted,
                           ),
                         ),
                         Text(
@@ -262,7 +260,9 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                           margin: const EdgeInsets.only(top: 2),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: isToday ? NaviColors.ink : Colors.transparent,
+                            color: isToday
+                                ? NaviColors.ink
+                                : Colors.transparent,
                           ),
                         ),
                       ],
@@ -332,7 +332,10 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                                 ),
                         ),
                         Expanded(
-                          child: Container(height: 1, color: NaviColors.shallows),
+                          child: Container(
+                            height: 1,
+                            color: NaviColors.shallows,
+                          ),
                         ),
                       ],
                     ),
@@ -432,9 +435,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
         label: _semanticLabel(course),
         excludeSemantics: true,
         child: Material(
-          color: course.isOnline
-              ? NaviColors.swatchBlue
-              : NaviColors.swatchSun,
+          color: course.isOnline ? NaviColors.swatchBlue : NaviColors.swatchSun,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
             side: const BorderSide(color: NaviColors.ink, width: 2),
@@ -629,9 +630,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
       label: _semanticLabel(course),
       excludeSemantics: true,
       child: Material(
-        color: course.isOnline
-            ? NaviColors.swatchBlue
-            : NaviColors.swatchSun,
+        color: course.isOnline ? NaviColors.swatchBlue : NaviColors.swatchSun,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: const BorderSide(color: NaviColors.ink, width: 2.5),
@@ -645,7 +644,9 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
             decoration: BoxDecoration(
               border: Border(
                 left: BorderSide(
-                  color: course.isOnline ? NaviColors.sharkBlue : NaviColors.gold,
+                  color: course.isOnline
+                      ? NaviColors.sharkBlue
+                      : NaviColors.gold,
                   width: 4,
                 ),
               ),

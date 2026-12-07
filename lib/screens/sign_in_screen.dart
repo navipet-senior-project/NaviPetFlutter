@@ -186,7 +186,11 @@ class _SignInScreenState extends State<SignInScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
-      decoration: Sticker.box(color: NaviColors.swatchSun, radius: 16, depth: 0),
+      decoration: Sticker.box(
+        color: NaviColors.swatchSun,
+        radius: 16,
+        depth: 0,
+      ),
       child: Text(
         'Authentication setup required: add Supabase and backend values to .env.',
         style: NaviText.body(13, weight: FontWeight.w700),

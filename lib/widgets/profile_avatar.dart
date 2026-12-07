@@ -40,8 +40,7 @@ class ProfileAvatar extends StatelessWidget {
       child: Text(
         name.isEmpty ? '?' : name.substring(0, 1).toUpperCase(),
         style:
-            initialStyle ??
-            NaviText.display(size * .42, color: NaviColors.ink),
+            initialStyle ?? NaviText.display(size * .42, color: NaviColors.ink),
       ),
     );
     final url = imageUrl;

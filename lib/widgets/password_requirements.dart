@@ -75,9 +75,7 @@ class _Requirement extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = satisfied
-        ? NaviColors.kelp
-        : unmetColor ?? NaviColors.muted;
+    final color = satisfied ? NaviColors.kelp : unmetColor ?? NaviColors.muted;
     return Semantics(
       label: '$label: ${satisfied ? 'satisfied' : 'not satisfied'}',
       child: Row(

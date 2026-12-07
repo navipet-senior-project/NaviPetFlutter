@@ -70,9 +70,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(
-                    child: AuthStatusIcon(icon: Icons.lock_reset),
-                  ),
+                  const Center(child: AuthStatusIcon(icon: Icons.lock_reset)),
                   const SizedBox(height: 14),
                   Text(
                     'Forgot password?',

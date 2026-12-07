@@ -217,25 +217,26 @@ void main() {
       );
     });
 
-    testWidgets('labels the role field "Role" and uses a 56 px sticker button', (
-      tester,
-    ) async {
-      final appState = AppState(
-        registrationGateway: _FakeRegistrationGateway(),
-      );
-      addTearDown(appState.dispose);
-      await tester.pumpWidget(_harness(appState));
+    testWidgets(
+      'labels the role field "Role" and uses a 56 px sticker button',
+      (tester) async {
+        final appState = AppState(
+          registrationGateway: _FakeRegistrationGateway(),
+        );
+        addTearDown(appState.dispose);
+        await tester.pumpWidget(_harness(appState));
 
-      expect(find.text('Role'), findsOneWidget);
-      expect(find.text('Role *'), findsNothing);
-      expect(
-        tester
-            .getSize(find.widgetWithText(ElevatedButton, 'Create account'))
-            .height,
-        // 50 px button inside the 3 px sticker border = 56 px on screen.
-        50,
-      );
-    });
+        expect(find.text('Role'), findsOneWidget);
+        expect(find.text('Role *'), findsNothing);
+        expect(
+          tester
+              .getSize(find.widgetWithText(ElevatedButton, 'Create account'))
+              .height,
+          // 50 px button inside the 3 px sticker border = 56 px on screen.
+          50,
+        );
+      },
+    );
 
     testWidgets('shows an inline error for an invalid email format', (
       tester,

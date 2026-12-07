@@ -190,7 +190,9 @@ void main() {
         'person@example.com',
       );
       await tester.enterText(find.byType(TextField).at(1), 'Password1!');
-      await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Sign In'));
+      await tester.ensureVisible(
+        find.widgetWithText(ElevatedButton, 'Sign In'),
+      );
       await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
       await tester.pumpAndSettle();
 
@@ -215,7 +217,9 @@ void main() {
         'person@example.com',
       );
       await tester.enterText(find.byType(TextField).at(1), 'WrongPassword1');
-      await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Sign In'));
+      await tester.ensureVisible(
+        find.widgetWithText(ElevatedButton, 'Sign In'),
+      );
       await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
       await tester.pumpAndSettle();
 
@@ -316,7 +320,9 @@ void main() {
         'Different1',
       );
       await tester.pump();
-      await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Reset password'));
+      await tester.ensureVisible(
+        find.widgetWithText(ElevatedButton, 'Reset password'),
+      );
       await tester.tap(find.widgetWithText(ElevatedButton, 'Reset password'));
       await tester.pump();
 
@@ -355,7 +361,9 @@ void main() {
             .onPressed,
         isNotNull,
       );
-      await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Reset password'));
+      await tester.ensureVisible(
+        find.widgetWithText(ElevatedButton, 'Reset password'),
+      );
       await tester.tap(find.widgetWithText(ElevatedButton, 'Reset password'));
       await tester.pumpAndSettle();
 
@@ -391,7 +399,9 @@ void main() {
         'NewPassword1!',
       );
       await tester.pump();
-      await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Reset password'));
+      await tester.ensureVisible(
+        find.widgetWithText(ElevatedButton, 'Reset password'),
+      );
       await tester.tap(find.widgetWithText(ElevatedButton, 'Reset password'));
       await tester.pumpAndSettle();
 
@@ -440,7 +450,9 @@ void main() {
         'NewPassword1!',
       );
       await tester.pump();
-      await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Reset password'));
+      await tester.ensureVisible(
+        find.widgetWithText(ElevatedButton, 'Reset password'),
+      );
       await tester.tap(find.widgetWithText(ElevatedButton, 'Reset password'));
       await tester.pumpAndSettle();
 

@@ -133,10 +133,7 @@ class _IndoorPositioningScreenState extends State<IndoorPositioningScreen> {
           builder: (context, _) => ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Text(
-                'Android Wi-Fi survey',
-                style: _heading,
-              ),
+              Text('Android Wi-Fi survey', style: _heading),
               const SizedBox(height: 6),
               Text(
                 _engine.canScanWifi
@@ -189,10 +186,7 @@ class _IndoorPositioningScreenState extends State<IndoorPositioningScreen> {
                 ),
               ],
               const Divider(height: 30),
-              Text(
-                'Floor belief',
-                style: _heading,
-              ),
+              Text('Floor belief', style: _heading),
               DropdownButtonFormField<String>(
                 initialValue: _confirmedFloor,
                 decoration: const InputDecoration(
