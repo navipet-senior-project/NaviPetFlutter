@@ -274,9 +274,13 @@ class _NaviPetAppState extends State<NaviPetApp> with WidgetsBindingObserver {
         title: 'NaviPet',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
-          scaffoldBackgroundColor: AppColors.background,
-          colorScheme: ColorScheme.fromSeed(seedColor: AppColors.accent),
-          fontFamily: 'Plus Jakarta Sans',
+          scaffoldBackgroundColor: NaviColors.shallows,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: NaviColors.gold,
+            primary: NaviColors.ink,
+            surface: NaviColors.paper,
+          ),
+          fontFamily: NaviFonts.body,
           useMaterial3: true,
         ),
         routerConfig: _router,

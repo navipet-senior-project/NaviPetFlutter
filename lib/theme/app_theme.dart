@@ -90,3 +90,91 @@ class AppShadows {
     ),
   ];
 }
+
+/// "Sticker Arcade" design system tokens, from the NaviPet design canvas.
+/// Ink outlines, chunky drop shadows, Fredoka headings and Nunito body.
+class NaviColors {
+  NaviColors._();
+
+  static const ink = Color(0xFF10284B); // outlines + text
+  static const gold = Color(0xFFFFC629); // primary buttons
+  static const sharkBlue = Color(0xFF4F86E0);
+  static const coral = Color(0xFFFF7A59); // streaks / urgency
+  static const kelp = Color(0xFF2BC48A); // done / XP fill
+  static const shallows = Color(0xFFE6F3FF); // screen background
+  static const paper = Color(0xFFFFF9EC); // cards
+  static const white = Color(0xFFFFFFFF);
+  static const muted = Color(0xFF4A5B78); // passes 4.5:1 on paper/shallows
+  static const danger = Color(0xFFC62E2E);
+
+  // Class colour swatches (Add a class board).
+  static const swatchBlue = Color(0xFFD6E4FA);
+  static const swatchCoral = Color(0xFFFFE0D6);
+  static const swatchMint = Color(0xFFD9F2E6);
+  static const swatchSun = Color(0xFFFFF0C2);
+  static const swatchLilac = Color(0xFFE8E0FA);
+}
+
+class NaviFonts {
+  NaviFonts._();
+
+  static const display = 'Fredoka';
+  static const body = 'Nunito';
+}
+
+/// Text styles that also drive the variable-font weight axis, so weights
+/// render correctly from the bundled variable TTFs.
+class NaviText {
+  NaviText._();
+
+  static TextStyle display(
+    double size, {
+    FontWeight weight = FontWeight.w700,
+    Color color = NaviColors.ink,
+    double? height,
+  }) => TextStyle(
+    fontFamily: NaviFonts.display,
+    fontSize: size,
+    fontWeight: weight,
+    fontVariations: [FontVariation.weight(weight.value.toDouble())],
+    color: color,
+    height: height,
+  );
+
+  static TextStyle body(
+    double size, {
+    FontWeight weight = FontWeight.w700,
+    Color color = NaviColors.ink,
+    double? height,
+  }) => TextStyle(
+    fontFamily: NaviFonts.body,
+    fontSize: size,
+    fontWeight: weight,
+    fontVariations: [FontVariation.weight(weight.value.toDouble())],
+    color: color,
+    height: height,
+  );
+}
+
+/// The sticker look: 3px ink border, rounded corners, hard ink drop shadow.
+class Sticker {
+  Sticker._();
+
+  static const double border = 3;
+
+  static List<BoxShadow> shadow([double depth = 5]) => [
+    BoxShadow(color: NaviColors.ink, offset: Offset(0, depth)),
+  ];
+
+  static BoxDecoration box({
+    Color color = NaviColors.paper,
+    double radius = 24,
+    double depth = 5,
+    double borderWidth = border,
+  }) => BoxDecoration(
+    color: color,
+    borderRadius: BorderRadius.circular(radius),
+    border: Border.all(color: NaviColors.ink, width: borderWidth),
+    boxShadow: depth > 0 ? shadow(depth) : null,
+  );
+}
