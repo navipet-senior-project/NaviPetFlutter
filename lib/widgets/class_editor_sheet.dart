@@ -266,7 +266,8 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
               ),
               const SizedBox(height: 8),
               Wrap(
-                spacing: 6,
+                // 48px tap targets x7 only fit with no fixed gap; wraps at large text.
+                alignment: WrapAlignment.spaceBetween,
                 children: List.generate(7, (index) {
                   final day = index + 1;
                   return ChoiceChip(
