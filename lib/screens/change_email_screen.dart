@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../data/app_state.dart';
 import '../data/email_change.dart';
 import '../theme/app_theme.dart';
+import '../widgets/auth_widgets.dart';
+import '../widgets/sticker.dart';
 
 /// Collects the new email address and, when the backend asks for it, the
 /// account password. The email itself changes on the code screen.
@@ -93,139 +95,111 @@ class _ChangeEmailScreenState extends State<ChangeEmailScreen> {
     final appState = context.watch<AppState>();
     final currentEmail = appState.activeUser?.email ?? '';
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          tooltip: 'Back',
-          icon: const Icon(Icons.arrow_back, color: AppColors.navy),
-          onPressed: appState.isBusy ? null : _goBack,
-        ),
-      ),
+      backgroundColor: NaviColors.shallows,
+      appBar: authAppBar(onBack: appState.isBusy ? null : _goBack),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 408),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
+                  Text(
                     'Change your email',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
-                    ),
+                    style: NaviText.display(28),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Current email: $currentEmail',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: AppColors.labelInk,
-                    ),
+                    style: NaviText.body(14, color: NaviColors.muted),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    "We'll send a six-digit code to the new address. Your "
-                    'email changes only after you enter that code.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: AppColors.labelInk,
-                      height: 1.5,
-                    ),
+                  const SharkTip(
+                    text:
+                        "We'll send a six-digit code to the new address. Your "
+                        'email changes only after you enter that code.',
                   ),
-                  const SizedBox(height: 28),
-                  TextField(
-                    key: const ValueKey('change-email-field'),
-                    controller: _email,
-                    enabled: !appState.isBusy,
-                    keyboardType: TextInputType.emailAddress,
-                    autocorrect: false,
-                    autofillHints: const [AutofillHints.email],
-                    textInputAction: _needsPassword
-                        ? TextInputAction.next
-                        : TextInputAction.done,
-                    decoration: _decoration('New email'),
-                    onSubmitted: (_) {
-                      if (!_needsPassword) _submit();
-                    },
-                  ),
-                  if (_needsPassword) ...[
-                    const SizedBox(height: 20),
-                    const Text(
-                      'For your security, enter your password to continue.',
-                      style: TextStyle(fontSize: 14, color: AppColors.labelInk),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      key: const ValueKey('change-email-password-field'),
-                      controller: _password,
-                      enabled: !appState.isBusy,
-                      obscureText: _obscurePassword,
-                      autofillHints: const [AutofillHints.password],
-                      textInputAction: TextInputAction.done,
-                      decoration: _decoration('Password').copyWith(
-                        suffixIcon: IconButton(
-                          tooltip: _obscurePassword
-                              ? 'Show password'
-                              : 'Hide password',
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
+                  const SizedBox(height: 20),
+                  StickerCard(
+                    radius: 28,
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const AuthLabel('New email'),
+                        TextField(
+                          key: const ValueKey('change-email-field'),
+                          controller: _email,
+                          enabled: !appState.isBusy,
+                          keyboardType: TextInputType.emailAddress,
+                          autocorrect: false,
+                          autofillHints: const [AutofillHints.email],
+                          style: NaviText.body(16),
+                          textInputAction: _needsPassword
+                              ? TextInputAction.next
+                              : TextInputAction.done,
+                          decoration: authInputDecoration(
+                            hint: 'you@example.com',
                           ),
-                          onPressed: () => setState(
-                            () => _obscurePassword = !_obscurePassword,
+                          onSubmitted: (_) {
+                            if (!_needsPassword) _submit();
+                          },
+                        ),
+                        if (_needsPassword) ...[
+                          const SizedBox(height: 16),
+                          Text(
+                            'For your security, enter your password to continue.',
+                            style: NaviText.body(14),
                           ),
-                        ),
-                      ),
-                      onSubmitted: (_) => _submit(),
-                    ),
-                  ],
-                  if (_errorMessage != null) ...[
-                    const SizedBox(height: 16),
-                    _errorBanner(_errorMessage!),
-                  ],
-                  const SizedBox(height: 28),
-                  SizedBox(
-                    height: 48,
-                    child: ElevatedButton(
-                      key: const ValueKey('change-email-submit'),
-                      onPressed: appState.isBusy ? null : _submit,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.navy,
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor: AppColors.navy.withValues(
-                          alpha: 0.45,
-                        ),
-                        shape: const StadiumBorder(),
-                      ),
-                      child: appState.isBusy
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(
-                              _needsPassword
-                                  ? 'Confirm password and send code'
-                                  : 'Send verification code',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
+                          const SizedBox(height: 8),
+                          const AuthLabel('Password'),
+                          TextField(
+                            key: const ValueKey('change-email-password-field'),
+                            controller: _password,
+                            enabled: !appState.isBusy,
+                            obscureText: _obscurePassword,
+                            autofillHints: const [AutofillHints.password],
+                            textInputAction: TextInputAction.done,
+                            style: NaviText.body(16),
+                            decoration: authInputDecoration(
+                              suffixIcon: IconButton(
+                                style: authIconButtonStyle(),
+                                tooltip: _obscurePassword
+                                    ? 'Show password'
+                                    : 'Hide password',
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                ),
+                                onPressed: () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
                               ),
                             ),
+                            onSubmitted: (_) => _submit(),
+                          ),
+                        ],
+                        if (_errorMessage != null) ...[
+                          const SizedBox(height: 16),
+                          AuthBanner(_errorMessage!, isError: true),
+                        ],
+                        const SizedBox(height: 18),
+                        KeyedSubtree(
+                          key: const ValueKey('change-email-submit'),
+                          child: AuthStickerButton(
+                            busy: appState.isBusy,
+                            onPressed: _submit,
+                            label: _needsPassword
+                                ? 'Confirm password and send code'
+                                : 'Send verification code',
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -236,33 +210,4 @@ class _ChangeEmailScreenState extends State<ChangeEmailScreen> {
       ),
     );
   }
-
-  InputDecoration _decoration(String label) => InputDecoration(
-    labelText: label,
-    labelStyle: const TextStyle(color: AppColors.labelInk),
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: AppColors.inputBorder),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: AppColors.navy, width: 2),
-    ),
-  );
-
-  Widget _errorBanner(String message) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: AppColors.danger.withValues(alpha: 0.08),
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: AppColors.danger),
-    ),
-    child: Text(
-      message,
-      textAlign: TextAlign.center,
-      style: const TextStyle(color: AppColors.danger),
-    ),
-  );
 }

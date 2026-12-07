@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:navipet/data/navi_map_controller.dart';
 import 'package:navipet/data/navigation_models.dart';
@@ -63,6 +65,20 @@ void main() {
     expect(userArrowSize, greaterThan(42));
     expect(guidanceRouteWidth, greaterThan(selectedRouteWidth));
     expect(selectedRouteWidth, greaterThan(7));
+  });
+
+  test('walking shark replaces the arrow once its art is loaded', () {
+    const position = NavigationCoordinate(latitude: 33.78, longitude: -118.11);
+    final shark = Uint8List.fromList([1, 2, 3]);
+    final marker = userArrowOptions(position, bearing: 125, sharkImage: shark);
+
+    expect(marker.geometry.coordinates.lat, position.latitude);
+    expect(marker.geometry.coordinates.lng, position.longitude);
+    expect(marker.image, shark);
+    expect(marker.iconSize, sharkMarkerScale);
+    // The shark stays upright; it never spins upside down with the heading.
+    expect(marker.iconRotate, isNull);
+    expect(marker.textField, isNull);
   });
 
   test('destination has a visible pin at its exact coordinate', () {

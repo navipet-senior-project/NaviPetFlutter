@@ -31,22 +31,16 @@ class RouteStepRow extends StatelessWidget {
       child: ListTile(
         minVerticalPadding: 12,
         leading: CircleAvatar(
+          radius: 20,
           backgroundColor: isDestination
-              ? AppColors.accentSoft
-              : AppColors.screenBg,
-          child: Icon(
-            _icon(step),
-            size: 20,
-            color: isDestination ? AppColors.amberInk : AppColors.navy,
-          ),
+              ? NaviColors.gold
+              : NaviColors.shallows,
+          child: Icon(_icon(step), size: 20, color: NaviColors.ink),
         ),
-        title: Text(
-          step.instruction,
-          style: const TextStyle(color: AppColors.ink),
-        ),
+        title: Text(step.instruction, style: NaviText.body(15)),
         trailing: Text(
           step.distanceLabel,
-          style: const TextStyle(color: AppColors.muted, fontSize: 12),
+          style: NaviText.body(13, color: NaviColors.muted),
         ),
       ),
     ),

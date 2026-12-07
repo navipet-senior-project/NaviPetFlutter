@@ -14,19 +14,20 @@ class AccountButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final user = state.activeUser;
+    final fill = user?.avatarColor ?? NaviColors.gold;
+    // Ink initials on light avatar colours, white on dark ones (WCAG contrast).
+    final ink = fill.computeLuminance() > 0.18
+        ? NaviColors.ink
+        : NaviColors.white;
     return IconButton(
       tooltip: 'Account settings',
       onPressed: () => context.push('/account'),
       icon: ProfileAvatar(
         name: user?.name ?? '?',
-        color: user?.avatarColor ?? AppColors.amber,
+        color: fill,
         imageUrl: user?.avatarUrl,
-        size: 30,
-        initialStyle: const TextStyle(
-          color: Colors.white,
-          fontSize: 14,
-          fontWeight: FontWeight.w900,
-        ),
+        size: 32,
+        initialStyle: NaviText.display(15, color: ink),
         onImageError: state.reportAvatarLoadFailed,
       ),
     );

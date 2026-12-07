@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' show Colors;
+import 'package:flutter/services.dart' show Uint8List, rootBundle;
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import '../theme/app_theme.dart';
@@ -10,18 +11,36 @@ const selectedRouteWidth = 14.0;
 const guidanceRouteWidth = 16.0;
 const userArrowSize = 64.0;
 
+/// The pet art is 1080px square; this keeps the walking shark ~80px wide.
+const sharkMarkerScale = 0.075;
+const sharkMarkerAsset = 'assets/images/navipet-open.png';
+
+/// The user's marker during guidance: the pet shark walking with them once
+/// its art is loaded, otherwise a heading arrow.
 PointAnnotationOptions userArrowOptions(
   NavigationCoordinate position, {
   double? bearing,
-}) => PointAnnotationOptions(
-  geometry: Point(coordinates: Position(position.longitude, position.latitude)),
-  textField: '▲',
-  textSize: userArrowSize,
-  textRotate: bearing != null && bearing >= 0 ? bearing : 0,
-  textColor: AppColors.amber.toARGB32(),
-  textHaloColor: AppColors.navy.toARGB32(),
-  textHaloWidth: 5,
-);
+  Uint8List? sharkImage,
+}) => sharkImage != null
+    ? PointAnnotationOptions(
+        geometry: Point(
+          coordinates: Position(position.longitude, position.latitude),
+        ),
+        image: sharkImage,
+        iconSize: sharkMarkerScale,
+        iconAnchor: IconAnchor.BOTTOM,
+      )
+    : PointAnnotationOptions(
+        geometry: Point(
+          coordinates: Position(position.longitude, position.latitude),
+        ),
+        textField: '▲',
+        textSize: userArrowSize,
+        textRotate: bearing != null && bearing >= 0 ? bearing : 0,
+        textColor: AppColors.amber.toARGB32(),
+        textHaloColor: AppColors.navy.toARGB32(),
+        textHaloWidth: 5,
+      );
 
 PointAnnotationOptions destinationPinOptions(
   NavigationCoordinate destination,
@@ -100,6 +119,8 @@ class MapboxNaviMapController implements NaviMapController {
   final PointAnnotationManager _markers;
   final PointAnnotationManager _arrowMarkers;
   final BuildingHighlight _highlight;
+  Uint8List? _sharkImage;
+  bool _sharkLoadTried = false;
 
   Future<void> restoreStyle() => _highlight.restore();
   bool _guidanceActive = false;
@@ -255,7 +276,18 @@ class MapboxNaviMapController implements NaviMapController {
       );
     }
     await _showDestination(destination);
-    await _arrowMarkers.create(userArrowOptions(position, bearing: bearing));
+    if (!_sharkLoadTried) {
+      _sharkLoadTried = true;
+      try {
+        final data = await rootBundle.load(sharkMarkerAsset);
+        _sharkImage = data.buffer.asUint8List();
+      } on Object {
+        // No art (or no asset bundle): keep the heading arrow.
+      }
+    }
+    await _arrowMarkers.create(
+      userArrowOptions(position, bearing: bearing, sharkImage: _sharkImage),
+    );
     await followUser(position, bearing: bearing);
   }
 

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 class PasswordRules {
   const PasswordRules._();
 
@@ -73,9 +75,7 @@ class _Requirement extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = satisfied
-        ? Colors.green.shade700
-        : unmetColor ?? Colors.grey.shade600;
+    final color = satisfied ? NaviColors.kelp : unmetColor ?? NaviColors.muted;
     return Semantics(
       label: '$label: ${satisfied ? 'satisfied' : 'not satisfied'}',
       child: Row(
@@ -90,12 +90,19 @@ class _Requirement extends StatelessWidget {
               key: ValueKey(
                 'password-requirement-${satisfied ? 'met' : 'unmet'}-$label',
               ),
-              size: 16,
+              size: 18,
               color: color,
             ),
           ),
           const SizedBox(width: 4),
-          Text(label, style: TextStyle(fontSize: 11, color: color)),
+          Text(
+            label,
+            style: NaviText.body(
+              12,
+              weight: FontWeight.w700,
+              color: satisfied ? NaviColors.ink : color,
+            ),
+          ),
         ],
       ),
     );

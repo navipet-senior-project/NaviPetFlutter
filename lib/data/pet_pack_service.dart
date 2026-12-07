@@ -16,9 +16,11 @@ class PetPackState {
     this.unopened,
     this.owned,
     this.equipped, {
+    this.catalog = const PetPackCatalog.bundled(),
     this.packPrices = const {1: 20, 5: 100, 10: 200},
   });
 
+  final PetPackCatalog catalog;
   final int balance;
   final int unopened;
   final Map<int, int> packPrices;
@@ -35,7 +37,9 @@ class PackReward {
 }
 
 class PackOpening {
-  const PackOpening(this.rewards, this.balance, this.unopened);
+  const PackOpening(this.rewards, this.balance, this.unopened, {this.catalog});
+
+  final PetPackCatalog? catalog;
 
   final List<PackReward> rewards;
   final int balance;
@@ -77,6 +81,7 @@ class HttpPetPackService implements PetPackService {
   final String _supabasePublishableKey;
   final AuthTokenProvider _auth;
   final http.Client? _client;
+  PetPackCatalog? _catalog;
   static final wardrobeChanges = ValueNotifier(0);
 
   static HttpPetPackService? current() {
@@ -106,12 +111,14 @@ class HttpPetPackService implements PetPackService {
 
   @override
   Future<PetPackState> load() async {
+    final catalog = loadCatalog();
     final data = await _request('GET', '/pet/packs');
     return PetPackState(
       data['balance'] as int,
       data['unopened'] as int,
       (data['owned'] as List).cast<String>().toSet(),
       _equipped(data),
+      catalog: await catalog,
       packPrices: switch (data['packPrices']) {
         {'1': final int one, '5': final int five, '10': final int ten}
             when one > 0 && five > 0 && ten > 0 =>
@@ -119,6 +126,23 @@ class HttpPetPackService implements PetPackService {
         _ => const {1: 20, 5: 100, 10: 200},
       },
     );
+  }
+
+  Future<PetPackCatalog> loadCatalog() async {
+    try {
+      return _catalog = PetPackCatalog.fromJson(
+        await _request('GET', '/pet/packs/catalog'),
+      );
+    } on PackProblem {
+      // Older backends may not have this route.
+    } on http.ClientException {
+      // The catalog is optional when the connection fails.
+    } on TypeError {
+      // A malformed response cannot replace the bundled catalog.
+    } on ArgumentError {
+      // An unrecognized category or tier cannot replace the bundled catalog.
+    }
+    return _catalog ?? const PetPackCatalog.bundled();
   }
 
   Future<Map<PetItemCategory, String>> loadEquipped() async =>
@@ -137,6 +161,7 @@ class HttpPetPackService implements PetPackService {
       result['unopened'] as int,
       before.owned,
       before.equipped,
+      catalog: before.catalog,
       packPrices: before.packPrices,
     );
   }
@@ -166,6 +191,16 @@ class HttpPetPackService implements PetPackService {
       'balance': final int balance,
       'unopened': final int unopened,
     } when rewards.length == count) {
+      var catalog = _catalog;
+      if (catalog == null ||
+          rewards.any(
+            (reward) =>
+                reward is Map &&
+                reward['item'] is String &&
+                catalog?.findItem(reward['item'] as String) == null,
+          )) {
+        catalog = await loadCatalog();
+      }
       return PackOpening(
         [
           for (final reward in rewards)
@@ -176,10 +211,7 @@ class HttpPetPackService implements PetPackService {
               'refund': final int refund,
             })
               PackReward(
-                petItemCatalog.firstWhere(
-                  (item) => item.id == id && item.rarity.name == rarity,
-                  orElse: () => throw invalidResponse,
-                ),
+                catalog.rewardItem(id, PetRarity.values.byName(rarity)),
                 duplicate,
                 refund,
               )
@@ -188,6 +220,7 @@ class HttpPetPackService implements PetPackService {
         ],
         balance,
         unopened,
+        catalog: catalog,
       );
     }
     throw invalidResponse;

@@ -1,6 +1,197 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'sticker.dart';
+
+/// Sticker Arcade building blocks shared by the auth and account screens.
+/// Buttons stay Material buttons (so semantics and tests keep working) and are
+/// wrapped in the sticker outline + hard shadow.
+
+/// Back button for auth app bars: a round sticker with an arrow.
+Widget authBackButton(VoidCallback? onPressed) => Center(
+  child: StickerIconButton(
+    icon: Icons.arrow_back,
+    onPressed: onPressed,
+    tooltip: 'Back',
+  ),
+);
+
+PreferredSizeWidget authAppBar({VoidCallback? onBack, String? title}) => AppBar(
+  backgroundColor: NaviColors.shallows,
+  surfaceTintColor: NaviColors.shallows,
+  elevation: 0,
+  scrolledUnderElevation: 0,
+  centerTitle: true,
+  title: title == null ? null : Text(title, style: NaviText.display(22)),
+  leading: authBackButton(onBack),
+);
+
+/// Fredoka 600 label that sits above an input.
+class AuthLabel extends StatelessWidget {
+  const AuthLabel(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 2, bottom: 6),
+    child: Text(text, style: NaviText.display(16, weight: FontWeight.w600)),
+  );
+}
+
+/// White fill, 3px ink border, radius 16.
+InputDecoration authInputDecoration({
+  String? hint,
+  String? label,
+  bool hasError = false,
+  IconData? prefixIcon,
+  Widget? suffixIcon,
+  String? errorText,
+}) {
+  OutlineInputBorder outline(Color color, [double width = Sticker.border]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: color, width: width),
+      );
+  final edge = hasError || errorText != null
+      ? NaviColors.danger
+      : NaviColors.ink;
+  return InputDecoration(
+    counterText: '',
+    hintText: hint,
+    labelText: label,
+    errorText: errorText,
+    errorStyle: NaviText.body(12, color: NaviColors.danger),
+    hintStyle: NaviText.body(
+      16,
+      weight: FontWeight.w600,
+      color: NaviColors.muted,
+    ),
+    labelStyle: NaviText.body(
+      16,
+      weight: FontWeight.w600,
+      color: NaviColors.muted,
+    ),
+    prefixIcon: prefixIcon == null
+        ? null
+        : Icon(prefixIcon, color: NaviColors.ink, size: 22),
+    suffixIcon: suffixIcon,
+    filled: true,
+    fillColor: NaviColors.white,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    border: outline(edge),
+    enabledBorder: outline(edge),
+    focusedBorder: outline(edge, 3.5),
+    errorBorder: outline(NaviColors.danger),
+    focusedErrorBorder: outline(NaviColors.danger, 3.5),
+    disabledBorder: outline(NaviColors.muted),
+  );
+}
+
+/// Style for the eye / clear icon buttons inside inputs.
+ButtonStyle authIconButtonStyle() => IconButton.styleFrom(
+  foregroundColor: NaviColors.ink,
+  minimumSize: const Size(44, 44),
+);
+
+/// Text link button: ink, Nunito 800, 44px target.
+ButtonStyle authLinkStyle({double size = 14}) => TextButton.styleFrom(
+  foregroundColor: NaviColors.ink,
+  minimumSize: const Size(44, 44),
+  textStyle: NaviText.body(size, weight: FontWeight.w800),
+);
+
+/// A Material [ElevatedButton] dressed as a sticker: gold by default, white
+/// when [secondary]. Pass [label] or a custom [child].
+class AuthStickerButton extends StatelessWidget {
+  const AuthStickerButton({
+    super.key,
+    this.label,
+    this.child,
+    required this.onPressed,
+    this.busy = false,
+    this.secondary = false,
+    this.height = 56,
+  }) : assert(label != null || child != null);
+
+  final String? label;
+  final Widget? child;
+  final VoidCallback? onPressed;
+  final bool busy;
+  final bool secondary;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null && !busy;
+    return Opacity(
+      opacity: onPressed == null && !busy ? 0.55 : 1,
+      child: Container(
+        height: height,
+        margin: const EdgeInsets.only(bottom: 5),
+        decoration: Sticker.box(
+          color: secondary ? NaviColors.white : NaviColors.gold,
+          radius: 22,
+        ),
+        child: ElevatedButton(
+          onPressed: enabled ? onPressed : null,
+          style: ElevatedButton.styleFrom(
+            elevation: 0,
+            backgroundColor: Colors.transparent,
+            disabledBackgroundColor: Colors.transparent,
+            foregroundColor: NaviColors.ink,
+            disabledForegroundColor: NaviColors.ink,
+            shadowColor: Colors.transparent,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            textStyle: NaviText.display(20),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(19),
+            ),
+          ),
+          child: busy
+              ? const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 3,
+                    color: NaviColors.ink,
+                  ),
+                )
+              : child ??
+                    Text(
+                      label!,
+                      textAlign: TextAlign.center,
+                      style: NaviText.display(20),
+                    ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Rounded notice for errors / success, ink outline.
+class AuthBanner extends StatelessWidget {
+  const AuthBanner(this.message, {super.key, this.isError = false});
+
+  final String message;
+  final bool isError;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(12),
+    decoration: Sticker.box(
+      color: isError ? NaviColors.swatchCoral : NaviColors.swatchMint,
+      radius: 16,
+      depth: 0,
+    ),
+    child: Text(
+      message,
+      textAlign: TextAlign.center,
+      style: NaviText.body(14, color: NaviColors.ink, height: 1.35),
+    ),
+  );
+}
 
 class SecurityHeader extends StatelessWidget {
   const SecurityHeader({super.key, required this.onBack});
@@ -16,20 +207,12 @@ class SecurityHeader extends StatelessWidget {
         children: [
           Align(
             alignment: Alignment.centerLeft,
-            child: IconButton(
+            child: KeyedSubtree(
               key: const Key('security-back'),
-              onPressed: onBack,
-              icon: const Icon(Icons.arrow_back, color: AppColors.navy),
+              child: authBackButton(onBack),
             ),
           ),
-          const Text(
-            'Beach ID Security',
-            style: TextStyle(
-              color: AppColors.navy,
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          Text('Beach ID Security', style: NaviText.display(20)),
         ],
       ),
     );
@@ -52,48 +235,18 @@ class AuthPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: ElevatedButton(
-        onPressed: busy ? null : onPressed,
-        style: ElevatedButton.styleFrom(
-          elevation: 0,
-          backgroundColor: AppColors.navy,
-          foregroundColor: Colors.white,
-          disabledBackgroundColor: const Color(0xFFE3E3E3),
-          disabledForegroundColor: const Color(0xFFA0A4AC),
-          shape: const StadiumBorder(),
-        ),
-        child: busy
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-            : Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (trailingArrow) ...[
-                    const SizedBox(width: 10),
-                    const Icon(
-                      Icons.arrow_forward,
-                      size: 18,
-                      color: AppColors.yellow,
-                    ),
-                  ],
-                ],
-              ),
+    return AuthStickerButton(
+      onPressed: onPressed,
+      busy: busy,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label, style: NaviText.display(20)),
+          if (trailingArrow) ...[
+            const SizedBox(width: 10),
+            const Icon(Icons.arrow_forward, size: 20, color: NaviColors.ink),
+          ],
+        ],
       ),
     );
   }
@@ -132,26 +285,10 @@ class AuthTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasError = errorText != null;
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(9),
-      borderSide: BorderSide(
-        color: hasError ? AppColors.danger : AppColors.inputBorder,
-      ),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6, left: 2),
-          child: Text(
-            label,
-            style: const TextStyle(
-              color: Color(0xFF18181B),
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
+        AuthLabel(label),
         TextField(
           controller: controller,
           keyboardType: keyboardType,
@@ -162,31 +299,12 @@ class AuthTextField extends StatelessWidget {
           onChanged: onChanged,
           onSubmitted: onSubmitted,
           maxLength: maxLength,
-          style: const TextStyle(fontSize: 16, color: AppColors.labelInk),
-          decoration: InputDecoration(
-            counterText: '',
-            hintText: hint,
-            hintStyle: const TextStyle(color: Color(0xFF747B8B)),
-            prefixIcon: prefixIcon == null
-                ? null
-                : Icon(prefixIcon, color: AppColors.fieldIcon, size: 22),
+          style: NaviText.body(16),
+          decoration: authInputDecoration(
+            hint: hint,
+            hasError: hasError,
+            prefixIcon: prefixIcon,
             suffixIcon: suffixIcon,
-            filled: true,
-            fillColor: hasError
-                ? const Color(0xFFFFF8F8)
-                : const Color(0xFFF8F8F9),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
-            border: border,
-            enabledBorder: border,
-            focusedBorder: border.copyWith(
-              borderSide: BorderSide(
-                color: hasError ? AppColors.danger : AppColors.navy,
-                width: 1.3,
-              ),
-            ),
           ),
         ),
         if (hasError) ...[
@@ -196,18 +314,14 @@ class AuthTextField extends StatelessWidget {
             children: [
               const Icon(
                 Icons.error_outline,
-                size: 14,
-                color: AppColors.danger,
+                size: 16,
+                color: NaviColors.danger,
               ),
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
                   errorText!,
-                  style: const TextStyle(
-                    color: AppColors.danger,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style: NaviText.body(12, color: NaviColors.danger),
                 ),
               ),
             ],
@@ -222,8 +336,8 @@ class AuthStatusIcon extends StatelessWidget {
   const AuthStatusIcon({
     super.key,
     required this.icon,
-    this.iconColor = AppColors.navy,
-    this.backgroundColor = const Color(0xFFEFEFEF),
+    this.iconColor = NaviColors.ink,
+    this.backgroundColor = NaviColors.gold,
   });
 
   final IconData icon;
@@ -233,10 +347,36 @@ class AuthStatusIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 64,
-      height: 64,
-      decoration: BoxDecoration(color: backgroundColor, shape: BoxShape.circle),
-      child: Icon(icon, color: iconColor, size: 32),
+      width: 72,
+      height: 72,
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        shape: BoxShape.circle,
+        border: Border.all(color: NaviColors.ink, width: Sticker.border),
+        boxShadow: Sticker.shadow(3),
+      ),
+      child: Icon(icon, color: iconColor, size: 34),
     );
   }
+}
+
+/// Sticker-framed shark mascot used as the header of auth screens.
+class AuthShark extends StatelessWidget {
+  const AuthShark({super.key, this.size = 72});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    margin: const EdgeInsets.only(bottom: 5),
+    padding: EdgeInsets.all(size * 0.1),
+    decoration: Sticker.box(color: NaviColors.gold, radius: size * 0.3),
+    child: Image.asset(
+      'assets/images/navipet-open.png',
+      fit: BoxFit.contain,
+      semanticLabel: 'NaviPet shark mascot',
+    ),
+  );
 }

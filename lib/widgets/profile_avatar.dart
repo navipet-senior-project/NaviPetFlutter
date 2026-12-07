@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 /// A circular avatar that shows the profile photo at [imageUrl] when there is
 /// one, and the first initial of [name] on [color] otherwise or while the
 /// photo is loading or broken.
@@ -38,12 +40,7 @@ class ProfileAvatar extends StatelessWidget {
       child: Text(
         name.isEmpty ? '?' : name.substring(0, 1).toUpperCase(),
         style:
-            initialStyle ??
-            TextStyle(
-              fontSize: size * .36,
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-            ),
+            initialStyle ?? NaviText.display(size * .42, color: NaviColors.ink),
       ),
     );
     final url = imageUrl;
@@ -51,6 +48,13 @@ class ProfileAvatar extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      foregroundDecoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: NaviColors.ink,
+          width: size < 40 ? 2.5 : Sticker.border,
+        ),
+      ),
       clipBehavior: Clip.antiAlias,
       child: imageBytes != null
           ? Image.memory(

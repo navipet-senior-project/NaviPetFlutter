@@ -34,21 +34,18 @@ class CampusSearchResultTile extends StatelessWidget {
         vertical: AppSpacing.sm,
       ),
       leading: CircleAvatar(
-        backgroundColor: AppColors.accentSoft,
+        backgroundColor: NaviColors.swatchSun,
         child: Icon(
           _icon(place.type),
           key: ValueKey('campus-result-icon-${place.type.name}'),
-          color: AppColors.amberInk,
+          color: NaviColors.ink,
         ),
       ),
       title: Text(
         place.title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          color: AppColors.navy,
-          fontWeight: FontWeight.w700,
-        ),
+        style: NaviText.display(16),
       ),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -57,22 +54,22 @@ class CampusSearchResultTile extends StatelessWidget {
             place.subtitle,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: AppColors.muted),
+            style: NaviText.body(13, color: NaviColors.muted),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
             meta.join(' · '),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.faint,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
+            style: NaviText.body(
+              12,
+              weight: FontWeight.w600,
+              color: NaviColors.muted,
             ),
           ),
         ],
       ),
-      trailing: const Icon(Icons.north_west, size: 18, color: AppColors.faint),
+      trailing: const Icon(Icons.north_west, size: 18, color: NaviColors.ink),
     );
   }
 

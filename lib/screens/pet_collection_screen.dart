@@ -12,11 +12,36 @@ import '../data/pet_pack_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/bottom_nav_bar.dart';
 import '../widgets/pet_gem_store.dart';
+import '../widgets/pet_item_image.dart';
 import '../widgets/pet_outfit_layers.dart';
 import '../widgets/pet_section_navigation.dart';
+import '../widgets/sticker.dart';
 import 'pet_pack_reveal.dart';
 
 enum PetCollectionPage { store, packs, wardrobe }
+
+/// Rarity-coloured chip with ink outline and ink text.
+class _RarityChip extends StatelessWidget {
+  const _RarityChip(this.rarity, {this.label});
+
+  final PetRarity rarity;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+    decoration: Sticker.box(
+      color: rarityGlow(rarity),
+      radius: 12,
+      depth: 0,
+      borderWidth: 2,
+    ),
+    child: Text(
+      label ?? rarity.name.toUpperCase(),
+      style: NaviText.display(12, weight: FontWeight.w600),
+    ),
+  );
+}
 
 class PetCollectionScreen extends StatefulWidget {
   const PetCollectionScreen(this.page, {super.key, this.service});
@@ -104,9 +129,20 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
         opening.unopened,
         {...state.owned, for (final reward in opening.rewards) reward.item.id},
         state.equipped,
+        catalog: opening.catalog ?? state.catalog,
         packPrices: state.packPrices,
       ),
     );
+    final images = {
+      for (final reward in opening.rewards)
+        if (petItemImageProvider(reward.item) case final NetworkImage image)
+          image,
+    };
+    await Future.wait([
+      for (final image in images)
+        precacheImage(image, context, onError: (_, _) {}),
+    ]).timeout(const Duration(seconds: 2), onTimeout: () => []);
+    if (!mounted) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         fullscreenDialog: true,
@@ -115,31 +151,38 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
     );
   });
 
-  void _showIndex() => showModalBottomSheet<void>(
+  void _showIndex(PetPackCatalog catalog) => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    backgroundColor: NaviColors.paper,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      side: BorderSide(color: NaviColors.ink, width: Sticker.border),
+    ),
     builder: (context) => SafeArea(
       child: SizedBox(
         height: MediaQuery.sizeOf(context).height * .75,
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const Text(
-              'Pack Index',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
-            ),
+            Text('Pack Index', style: NaviText.display(26)),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Each pack gives one random item. Chances are per pack.',
+              style: NaviText.body(14, weight: FontWeight.w600),
             ),
-            for (final rarity in PetRarity.values) ...[
+            for (final tier in catalog.tiers) ...[
               const SizedBox(height: 18),
-              Text(
-                '${rarity.name.toUpperCase()} · ${(rarity.chance * 100).toStringAsFixed(2)}% · ${rarity.duplicateRefund} gems back for duplicates',
-                style: const TextStyle(fontWeight: FontWeight.w800),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _RarityChip(
+                  tier.rarity,
+                  label:
+                      '${tier.rarity.name.toUpperCase()} · ${(tier.chance * 100).toStringAsFixed(2)}% · ${tier.duplicateRefund} gems back for duplicates',
+                ),
               ),
-              for (final item in petItemCatalog.where(
-                (item) => item.rarity == rarity,
+              for (final item in catalog.items.where(
+                (item) => item.rarity == tier.rarity,
               ))
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -147,7 +190,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
                     dimension: 52,
                     child: PetItemArt(item: item),
                   ),
-                  title: Text(item.name),
+                  title: Text(item.name, style: NaviText.body(15)),
                 ),
             ],
           ],
@@ -156,15 +199,15 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
     ),
   );
 
-  Widget _packWithIndex() => Row(
+  Widget _packWithIndex(PetPackCatalog catalog) => Row(
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
       const SizedBox(width: 48),
       const FinStylePack(),
-      IconButton(
+      StickerIconButton(
         tooltip: 'Pack Index',
-        onPressed: _showIndex,
-        icon: const Icon(Icons.menu_book_outlined),
+        onPressed: () => _showIndex(catalog),
+        icon: Icons.menu_book_rounded,
       ),
     ],
   );
@@ -186,6 +229,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
               state.unopened,
               state.owned,
               equipped,
+              catalog: state.catalog,
               packPrices: state.packPrices,
             ),
           );
@@ -208,9 +252,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
       PetCollectionPage.wardrobe => 'Customize',
     };
     return Scaffold(
-      backgroundColor: widget.page == PetCollectionPage.wardrobe
-          ? const Color(0xFFE1EBF4)
-          : AppColors.screenBg,
+      backgroundColor: NaviColors.shallows,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -219,26 +261,55 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
               title: title,
               trailing: balance == null
                   ? null
-                  : Chip(
-                      avatar: const Icon(Icons.diamond_outlined, size: 18),
-                      label: Text('$balance gems'),
+                  : Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: StickerPill(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const GemIcon(),
+                              const SizedBox(width: 5),
+                              Text('$balance gems'),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
             ),
-            if (_busy) const LinearProgressIndicator(),
+            if (_busy)
+              const LinearProgressIndicator(
+                color: NaviColors.gold,
+                backgroundColor: NaviColors.shallows,
+              ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
                 children: [
                   if (_error != null)
-                    ListTile(
-                      title: Text(_error!),
-                      trailing: TextButton(
-                        onPressed: _busy ? null : _load,
-                        child: const Text('Refresh'),
+                    StickerCard(
+                      color: NaviColors.swatchCoral,
+                      radius: 16,
+                      depth: 3,
+                      padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(_error!, style: NaviText.body(14)),
+                        trailing: TextButton(
+                          onPressed: _busy ? null : _load,
+                          style: TextButton.styleFrom(
+                            foregroundColor: NaviColors.ink,
+                          ),
+                          child: const Text('Refresh'),
+                        ),
                       ),
                     ),
                   if (_service == null)
-                    const Text('Sign in to access pet packs and outfits.'),
+                    Text(
+                      'Sign in to access pet packs and outfits.',
+                      style: NaviText.body(15),
+                    ),
                   if (state != null)
                     ...switch (widget.page) {
                       PetCollectionPage.store => _store(state, balance!),
@@ -247,8 +318,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
                     },
                   if (widget.page == PetCollectionPage.store) ...[
                     const SizedBox(height: 16),
-                    const Divider(),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 4),
                     const PetGemStore(),
                   ],
                 ],
@@ -262,80 +332,114 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
   }
 
   List<Widget> _store(PetPackState state, int balance) => [
-    _packWithIndex(),
+    _packWithIndex(state.catalog),
     const SizedBox(height: 20),
-    const Text(
-      'Fin Style Pack',
-      style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900),
-    ),
-    const Text('One random cosmetic per pack. Duplicates are possible.'),
-    const SizedBox(height: 12),
-    if (previewPetEconomy)
-      const Text(
-        'Pack pricing preview · Purchases are disabled in this preview.',
+    Text('Fin Style Pack', style: NaviText.display(28)),
+    Text(
+      'One random cosmetic per pack. Duplicates are possible.',
+      style: NaviText.body(
+        14,
+        weight: FontWeight.w600,
+        color: NaviColors.muted,
       ),
+    ),
+    const SizedBox(height: 12),
+    if (previewPetEconomy) ...[
+      Text(
+        'Pack pricing preview · Purchases are disabled in this preview.',
+        style: NaviText.body(
+          14,
+          weight: FontWeight.w600,
+          color: NaviColors.muted,
+        ),
+      ),
+      const SizedBox(height: 8),
+    ],
     for (final entry in plannedPackPrices.entries)
       _packOffer(entry, state, balance),
-    TextButton.icon(
+    StickerButton.secondary(
       onPressed: _busy ? null : () => _go(PetSectionTab.pack),
-      icon: const Icon(Icons.backpack_outlined),
-      label: Text('My Packs (${state.unopened})'),
+      icon: Icons.backpack_rounded,
+      label: 'My Packs (${state.unopened})',
+      height: 52,
+      fontSize: 18,
     ),
   ];
 
   Widget _packOffer(MapEntry<int, int> offer, PetPackState state, int balance) {
     final quantity = offer.key;
     final cost = previewPetEconomy ? offer.value : state.packPrices[quantity]!;
-    return Card(
-      child: ListTile(
-        title: Text(quantity == 1 ? '1 pack' : '$quantity packs'),
-        trailing: FilledButton(
-          onPressed: previewPetEconomy || _busy || balance < cost
-              ? null
-              : () => _buy(quantity),
-          child: Text('$cost gems'),
-        ),
+    return StickerCard(
+      radius: 20,
+      depth: 4,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              quantity == 1 ? '1 pack' : '$quantity packs',
+              style: NaviText.display(20),
+            ),
+          ),
+          StickerButton(
+            onPressed: previewPetEconomy || _busy || balance < cost
+                ? null
+                : () => _buy(quantity),
+            label: '$cost gems',
+            height: 48,
+            fontSize: 17,
+            radius: 16,
+            expand: false,
+          ),
+        ],
       ),
     );
   }
 
   List<Widget> _packs(PetPackState state) => [
-    _packWithIndex(),
+    _packWithIndex(state.catalog),
     const SizedBox(height: 20),
     Text(
       '${state.unopened} unopened',
       textAlign: TextAlign.center,
-      style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900),
+      style: NaviText.display(28),
     ),
     const SizedBox(height: 12),
-    FilledButton.icon(
+    StickerButton(
       onPressed: _busy || state.unopened == 0 ? null : () => _open(state, 1),
-      icon: const Icon(Icons.auto_awesome),
-      label: const Text('Open a pack'),
+      icon: Icons.auto_awesome_rounded,
+      label: 'Open a pack',
     ),
     const SizedBox(height: 8),
-    OutlinedButton.icon(
+    StickerButton.secondary(
       onPressed: _busy || state.unopened == 0
           ? null
           : () => _open(state, math.min(state.unopened, 10)),
-      icon: const Icon(Icons.auto_awesome_motion),
-      label: Text('Open max (${math.min(state.unopened, 10)})'),
+      icon: Icons.auto_awesome_motion_rounded,
+      label: 'Open max (${math.min(state.unopened, 10)})',
     ),
-    TextButton.icon(
+    const SizedBox(height: 8),
+    StickerButton.secondary(
       onPressed: _busy ? null : () => _go(PetSectionTab.shop),
-      icon: const Icon(Icons.storefront_outlined),
-      label: const Text('Visit the store'),
+      icon: Icons.storefront_rounded,
+      label: 'Visit the store',
+      height: 48,
+      fontSize: 17,
     ),
-    TextButton.icon(
+    const SizedBox(height: 4),
+    StickerButton.secondary(
       onPressed: _busy ? null : () => _go(PetSectionTab.customize),
-      icon: const Icon(Icons.checkroom),
-      label: const Text('Customize'),
+      icon: Icons.checkroom_rounded,
+      label: 'Customize',
+      height: 48,
+      fontSize: 17,
     ),
   ];
 
   List<Widget> _wardrobe(PetPackState state) => [
-    ClipRRect(
-      borderRadius: BorderRadius.circular(24),
+    Container(
+      margin: const EdgeInsets.only(bottom: 5),
+      clipBehavior: Clip.antiAlias,
+      decoration: Sticker.box(color: NaviColors.ink, radius: 28),
       child: SizedBox(
         height: 252,
         child: Stack(
@@ -366,7 +470,9 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
                       'assets/images/navipet-open.png',
                       excludeFromSemantics: true,
                     ),
-                    ...petOutfitLayers(state.equipped.values),
+                    ...petOutfitLayers(
+                      state.catalog.equippedItems(state.equipped.values),
+                    ),
                   ],
                 ),
               ),
@@ -380,50 +486,87 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
       spacing: 8,
       children: [
         for (final category in PetItemCategory.values)
-          ChoiceChip(
-            label: Text(switch (category) {
-              PetItemCategory.hats => 'Hats',
-              PetItemCategory.clothes => 'Clothes',
-              PetItemCategory.accessories => 'Accessories',
-            }),
+          Semantics(
+            button: true,
             selected: _category == category,
-            onSelected: (_) => setState(() => _category = category),
+            child: GestureDetector(
+              onTap: () => setState(() => _category = category),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 44),
+                margin: const EdgeInsets.only(bottom: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                alignment: Alignment.center,
+                decoration: Sticker.box(
+                  color: _category == category
+                      ? NaviColors.gold
+                      : NaviColors.white,
+                  radius: 22,
+                  depth: 3,
+                ),
+                child: Text(switch (category) {
+                  PetItemCategory.hats => 'Hats',
+                  PetItemCategory.clothes => 'Clothes',
+                  PetItemCategory.accessories => 'Accessories',
+                }, style: NaviText.display(16)),
+              ),
+            ),
           ),
       ],
     ),
-    const SizedBox(height: 8),
+    const SizedBox(height: 12),
     for (final item in _wardrobeItems(
       state,
     ).where((item) => item.category == _category))
-      Card(
-        child: ListTile(
-          leading: SizedBox.square(
-            dimension: 52,
-            child: PetItemArt(item: item),
-          ),
-          title: Text(item.name),
-          subtitle: Text(
-            !state.owned.contains(item.id)
-                ? 'Find in packs'
-                : state.equipped[item.category] == item.id
-                ? 'Wearing'
-                : 'Owned',
-          ),
-          trailing: state.owned.contains(item.id)
-              ? TextButton(
-                  onPressed: _busy
-                      ? null
-                      : () {
-                          HapticFeedback.selectionClick();
-                          _equip(item, state);
-                        },
-                  child: Text(
-                    state.equipped[item.category] == item.id
-                        ? 'Remove'
-                        : 'Wear',
+      StickerCard(
+        radius: 20,
+        depth: 4,
+        padding: const EdgeInsets.all(10),
+        child: Row(
+          children: [
+            SizedBox.square(dimension: 56, child: PetItemArt(item: item)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.name, style: NaviText.display(17)),
+                  const SizedBox(height: 3),
+                  _RarityChip(item.rarity),
+                  const SizedBox(height: 3),
+                  Text(
+                    !state.owned.contains(item.id)
+                        ? 'Find in packs'
+                        : state.equipped[item.category] == item.id
+                        ? 'Wearing'
+                        : 'Owned',
+                    style: NaviText.body(
+                      13,
+                      weight: FontWeight.w600,
+                      color: NaviColors.muted,
+                    ),
                   ),
-                )
-              : const Icon(Icons.lock_outline),
+                ],
+              ),
+            ),
+            if (state.owned.contains(item.id))
+              StickerButton(
+                onPressed: _busy
+                    ? null
+                    : () {
+                        HapticFeedback.selectionClick();
+                        _equip(item, state);
+                      },
+                label: state.equipped[item.category] == item.id
+                    ? 'Remove'
+                    : 'Wear',
+                height: 44,
+                fontSize: 16,
+                radius: 16,
+                expand: false,
+              )
+            else
+              const Icon(Icons.lock_rounded, color: NaviColors.ink),
+          ],
         ),
       ),
   ];
@@ -433,7 +576,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
         state.owned.contains('grad_cap') &&
         (!state.owned.contains('graduation_cap') ||
             state.equipped[PetItemCategory.hats] == 'grad_cap');
-    for (final item in petItemCatalog) {
+    for (final item in state.catalog.items) {
       if (item.id != 'graduation_cap' || !legacyCap) yield item;
     }
     for (final item in legacyWardrobeItems) {

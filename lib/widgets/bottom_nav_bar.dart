@@ -59,15 +59,10 @@ class NaviBottomNav extends StatelessWidget {
             height: 64 + bottomInset,
             padding: EdgeInsets.only(bottom: bottomInset),
             decoration: const BoxDecoration(
-              color: AppColors.surface,
-              border: Border(top: BorderSide(color: Color(0xFFE2E2E2))),
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x14002A4E), // 0,36,78 @ 0.08
-                  offset: Offset(0, -4),
-                  blurRadius: 6,
-                ),
-              ],
+              color: NaviColors.paper,
+              border: Border(
+                top: BorderSide(color: NaviColors.ink, width: Sticker.border),
+              ),
             ),
             child: Row(
               children: [
@@ -107,7 +102,7 @@ class NaviBottomNav extends StatelessWidget {
     required String label,
   }) {
     final isActive = active == tab;
-    final foreground = isActive ? AppColors.navy : AppColors.muted;
+    final foreground = isActive ? NaviColors.ink : NaviColors.muted;
     return Expanded(
       child: Semantics(
         key: ValueKey('nav-$label'),
@@ -124,25 +119,17 @@ class NaviBottomNav extends StatelessWidget {
               AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
                 curve: Curves.easeOut,
-                width: 36,
-                height: 36,
+                width: 56,
+                height: 34,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isActive ? AppColors.accentSoft : Colors.transparent,
+                  borderRadius: BorderRadius.circular(17),
+                  color: isActive ? NaviColors.gold : Colors.transparent,
                   border: isActive
-                      ? Border.all(color: AppColors.navy, width: 2)
+                      ? Border.all(color: NaviColors.ink, width: 2.5)
                       : null,
-                  boxShadow: isActive
-                      ? [
-                          BoxShadow(
-                            color: AppColors.navy.withValues(alpha: 0.3),
-                            blurRadius: 12,
-                            spreadRadius: 1,
-                          ),
-                        ]
-                      : null,
+                  boxShadow: isActive ? Sticker.shadow(2) : null,
                 ),
-                child: Icon(icon, size: 20, color: foreground),
+                child: Icon(icon, size: 22, color: NaviColors.ink),
               ),
               const SizedBox(height: 2),
               Text(
@@ -153,11 +140,11 @@ class NaviBottomNav extends StatelessWidget {
                 textScaler: MediaQuery.textScalerOf(
                   context,
                 ).clamp(maxScaleFactor: 1.5),
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.2,
+                style: NaviText.display(
+                  12,
+                  weight: isActive ? FontWeight.w700 : FontWeight.w500,
                   color: foreground,
-                  fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
+                  height: 1.2,
                 ),
               ),
             ],

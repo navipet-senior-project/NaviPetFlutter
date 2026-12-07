@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:navipet/data/pet_item_catalog.dart';
 import 'package:navipet/data/pet_pack_service.dart';
 import 'package:navipet/widgets/pet_outfit_layers.dart';
 
@@ -9,8 +10,8 @@ void main() {
   testWidgets('Pet Home loads and refreshes a signed-in wardrobe', (
     tester,
   ) async {
-    final initial = Completer<Iterable<String>>();
-    final refreshed = Completer<Iterable<String>>();
+    final initial = Completer<Iterable<PetItem>>();
+    final refreshed = Completer<Iterable<PetItem>>();
     var loads = 0;
     await tester.pumpWidget(
       MaterialApp(
@@ -26,7 +27,8 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
-    initial.complete(['lb_cap']);
+    const catalog = PetPackCatalog.bundled();
+    initial.complete(catalog.equippedItems(['lb_cap']));
     await tester.pump();
     expect(find.byType(Image), findsOneWidget);
 
@@ -34,8 +36,27 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(loads, 2);
-    refreshed.complete(['lb_cap', 'eyepatch']);
+    refreshed.complete([
+      catalog.findItem('grad_cap')!,
+      catalog.findItem('csulb_tee')!,
+      const PetItem(
+        'new_glasses',
+        'New Glasses',
+        PetItemCategory.accessories,
+        null,
+        imageUrl: 'https://art.example/glasses.png',
+      ),
+    ]);
     await tester.pumpAndSettle();
-    expect(find.byType(Image), findsNWidgets(2));
+    expect(
+      tester.widgetList<Image>(find.byType(Image)).map((image) => image.image),
+      [
+        const AssetImage('assets/images/pet_items/navipet-3.png'),
+        const AssetImage('assets/images/pet_items/navipet-4.png'),
+        const NetworkImage('https://art.example/glasses.png'),
+      ],
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

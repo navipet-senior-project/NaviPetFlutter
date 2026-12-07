@@ -92,10 +92,10 @@ void main() {
     await tester.pumpWidget(host(step(maneuverType: 'depart')));
 
     final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
-    expect(avatar.backgroundColor, AppColors.screenBg);
+    expect(avatar.backgroundColor, NaviColors.shallows);
 
     final icon = tester.widget<Icon>(find.byIcon(Icons.my_location));
-    expect(icon.color, AppColors.navy);
+    expect(icon.color, NaviColors.ink);
   });
 
   testWidgets('a destination row uses the accent marker colours', (
@@ -106,9 +106,9 @@ void main() {
     );
 
     final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
-    expect(avatar.backgroundColor, AppColors.accentSoft);
+    expect(avatar.backgroundColor, NaviColors.gold);
 
     final icon = tester.widget<Icon>(find.byIcon(Icons.flag_outlined));
-    expect(icon.color, AppColors.amberInk);
+    expect(icon.color, NaviColors.ink);
   });
 }

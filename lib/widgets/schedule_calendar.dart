@@ -87,7 +87,6 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
     'Nov',
     'Dec',
   ];
-  static const _onlineFill = Color(0xFFE3EDF8);
 
   final _scroll = ScrollController();
 
@@ -156,12 +155,9 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
         DateTime(weekStart.year, weekStart.month, weekStart.day + index),
     ];
     return Container(
+      margin: const EdgeInsets.only(bottom: 4),
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: AppShadows.soft,
-      ),
+      decoration: Sticker.box(color: NaviColors.paper, radius: 20, depth: 4),
       child: widget.view == CalendarView.agenda
           ? _agenda([
               for (var index = 0; index < 7; index++)
@@ -197,7 +193,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                         padding: EdgeInsets.only(top: AppSpacing.md),
                         child: Text(
                           'Add a class to populate your schedule.',
-                          style: TextStyle(color: AppColors.muted),
+                          style: TextStyle(color: NaviColors.muted),
                         ),
                       ),
                   ],
@@ -210,7 +206,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
   Widget _dayChip(DateTime date, double width, DateTime now) {
     final selected = _sameDay(date, widget.selectedDate);
     final isToday = _sameDay(date, now);
-    final foreground = selected ? Colors.white : AppColors.petInk;
+    const foreground = NaviColors.ink;
     return SizedBox(
       width: width,
       child: MergeSemantics(
@@ -222,11 +218,16 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: Material(
               color: selected
-                  ? AppColors.petInk
+                  ? NaviColors.gold
                   : isToday
-                  ? AppColors.yellow
+                  ? NaviColors.shallows
                   : Colors.transparent,
-              borderRadius: BorderRadius.circular(12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: selected || isToday
+                    ? const BorderSide(color: NaviColors.ink, width: 2.5)
+                    : BorderSide.none,
+              ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
                 onTap: () => widget.onSelectDate(date),
@@ -241,11 +242,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: selected
-                                ? Colors.white
-                                : isToday
-                                ? AppColors.yellowInk
-                                : AppColors.muted,
+                            color: selected ? NaviColors.ink : NaviColors.muted,
                           ),
                         ),
                         Text(
@@ -263,7 +260,9 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                           margin: const EdgeInsets.only(top: 2),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: isToday ? foreground : Colors.transparent,
+                            color: isToday
+                                ? NaviColors.ink
+                                : Colors.transparent,
                           ),
                         ),
                       ],
@@ -328,12 +327,15 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                                   _hourLabel(startHour + row),
                                   style: const TextStyle(
                                     fontSize: 11,
-                                    color: AppColors.muted,
+                                    color: NaviColors.muted,
                                   ),
                                 ),
                         ),
                         Expanded(
-                          child: Container(height: 1, color: AppColors.divider),
+                          child: Container(
+                            height: 1,
+                            color: NaviColors.shallows,
+                          ),
                         ),
                       ],
                     ),
@@ -343,7 +345,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                     left: _timeWidth + index * columnWidth,
                     top: 0,
                     bottom: 0,
-                    child: Container(width: 1, color: AppColors.divider),
+                    child: Container(width: 1, color: NaviColors.shallows),
                   ),
                 for (var index = 0; index < columns.length; index++)
                   for (final course in _classesOn(columns[index].weekday))
@@ -370,14 +372,14 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                             width: 8,
                             height: 8,
                             decoration: const BoxDecoration(
-                              color: AppColors.accentDark,
+                              color: NaviColors.coral,
                               shape: BoxShape.circle,
                             ),
                           ),
                           Expanded(
                             child: Container(
                               height: 2,
-                              color: AppColors.accentDark,
+                              color: NaviColors.coral,
                             ),
                           ),
                         ],
@@ -421,7 +423,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
       _minBlockHeight,
       gridHeight - top,
     );
-    final accent = course.isOnline ? AppColors.navy : AppColors.yellow;
+    final accent = course.isOnline ? NaviColors.sharkBlue : NaviColors.gold;
     return Positioned(
       key: ValueKey('class-${course.id}-$weekday'),
       left: left + 2,
@@ -433,13 +435,16 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
         label: _semanticLabel(course),
         excludeSemantics: true,
         child: Material(
-          color: course.isOnline ? _onlineFill : AppColors.accentSoft,
-          borderRadius: BorderRadius.circular(8),
+          color: course.isOnline ? NaviColors.swatchBlue : NaviColors.swatchSun,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: const BorderSide(color: NaviColors.ink, width: 2),
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => widget.onTapClass(course),
-            splashColor: AppColors.petInk.withValues(alpha: .14),
-            highlightColor: AppColors.petInk.withValues(alpha: .08),
+            splashColor: NaviColors.ink.withValues(alpha: .14),
+            highlightColor: NaviColors.ink.withValues(alpha: .08),
             child: Container(
               decoration: BoxDecoration(
                 border: Border(left: BorderSide(color: accent, width: 3)),
@@ -463,7 +468,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
     alignment: PlaceholderAlignment.middle,
     child: Padding(
       padding: const EdgeInsets.only(right: 3),
-      child: Icon(Icons.videocam_outlined, size: size, color: AppColors.navy),
+      child: Icon(Icons.videocam_outlined, size: size, color: NaviColors.ink),
     ),
   );
 
@@ -484,7 +489,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
       fontSize: 11,
       height: 1.15,
       fontWeight: FontWeight.w800,
-      color: AppColors.petInk,
+      color: NaviColors.ink,
     );
     return ClipRect(
       child: OverflowBox(
@@ -505,7 +510,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                       child: Icon(
                         Icons.videocam_outlined,
                         size: 12,
-                        color: AppColors.navy,
+                        color: NaviColors.ink,
                       ),
                     ),
                   Text(
@@ -514,7 +519,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                       fontSize: 11,
                       height: 1.2,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.petInk,
+                      color: NaviColors.ink,
                     ),
                   ),
                 ],
@@ -527,7 +532,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
   }
 
   TextSpan _fullLabel(CourseClass course) => TextSpan(
-    style: const TextStyle(color: AppColors.petInk, height: 1.25),
+    style: const TextStyle(color: NaviColors.ink, height: 1.25),
     children: [
       TextSpan(
         text: '${course.courseCode}\n',
@@ -557,7 +562,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
             padding: EdgeInsets.only(left: 4, bottom: AppSpacing.sm),
             child: Text(
               'No classes',
-              style: TextStyle(fontSize: 13, color: AppColors.muted),
+              style: TextStyle(fontSize: 13, color: NaviColors.muted),
             ),
           ),
         if (day != days.last) const Divider(height: AppSpacing.lg),
@@ -587,13 +592,14 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.yellow,
+                    color: NaviColors.gold,
                     borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: NaviColors.ink, width: 2),
                   ),
                   child: const Icon(
                     Icons.wb_sunny_outlined,
                     size: 14,
-                    color: AppColors.yellowInk,
+                    color: NaviColors.ink,
                   ),
                 ),
               Text(
@@ -603,7 +609,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                   fontWeight: isToday || selected
                       ? FontWeight.w800
                       : FontWeight.w600,
-                  color: AppColors.petInk,
+                  color: NaviColors.ink,
                   decoration: selected && !isToday
                       ? TextDecoration.underline
                       : null,
@@ -624,18 +630,23 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
       label: _semanticLabel(course),
       excludeSemantics: true,
       child: Material(
-        color: course.isOnline ? _onlineFill : AppColors.accentSoft,
-        borderRadius: BorderRadius.circular(12),
+        color: course.isOnline ? NaviColors.swatchBlue : NaviColors.swatchSun,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: NaviColors.ink, width: 2.5),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => widget.onTapClass(course),
-          splashColor: AppColors.petInk.withValues(alpha: .14),
-          highlightColor: AppColors.petInk.withValues(alpha: .08),
+          splashColor: NaviColors.ink.withValues(alpha: .14),
+          highlightColor: NaviColors.ink.withValues(alpha: .08),
           child: Container(
             decoration: BoxDecoration(
               border: Border(
                 left: BorderSide(
-                  color: course.isOnline ? AppColors.navy : AppColors.yellow,
+                  color: course.isOnline
+                      ? NaviColors.sharkBlue
+                      : NaviColors.gold,
                   width: 4,
                 ),
               ),
@@ -652,7 +663,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.petInk,
+                          color: NaviColors.ink,
                         ),
                       ),
                       Text(
@@ -661,7 +672,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 13,
-                          color: AppColors.labelInk,
+                          color: NaviColors.muted,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -672,7 +683,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                                 ? Icons.videocam_outlined
                                 : Icons.schedule,
                             size: 14,
-                            color: AppColors.petInk,
+                            color: NaviColors.ink,
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -680,7 +691,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.petInk,
+                              color: NaviColors.ink,
                             ),
                           ),
                         ],
@@ -688,7 +699,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: AppColors.muted),
+                const Icon(Icons.chevron_right, color: NaviColors.muted),
               ],
             ),
           ),

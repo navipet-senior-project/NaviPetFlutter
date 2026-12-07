@@ -11,6 +11,16 @@ import 'package:navipet/data/pet_pack_service.dart';
 import 'package:navipet/screens/pet_customization_screen.dart';
 import 'package:navipet/screens/pet_pack_screen.dart';
 import 'package:navipet/screens/pet_pack_reveal.dart';
+import 'package:navipet/widgets/pet_item_image.dart';
+
+const _remoteHat = PetItem(
+  'straw_hat',
+  'Straw Hat',
+  PetItemCategory.hats,
+  null,
+  rarity: PetRarity.epic,
+  imageUrl: 'https://art.example/straw_hat.png',
+);
 
 class _Token implements AuthTokenProvider {
   @override
@@ -18,7 +28,10 @@ class _Token implements AuthTokenProvider {
 }
 
 class _Collection {
-  final item = petItemCatalog.firstWhere((item) => item.id == 'graduation_cap');
+  PetItem item = petItemCatalog.firstWhere(
+    (item) => item.id == 'graduation_cap',
+  );
+  List<PetItem>? catalogItems;
   int balance = 400;
   int unopened = 0;
   final owned = <String>{'grad_cap'};
@@ -38,6 +51,26 @@ class _Collection {
           'equipped': [
             for (final entry in equipped.entries)
               {'category': entry.key, 'outfit_id': entry.value},
+          ],
+        });
+      case 'GET /pet/packs/catalog':
+        expect(request.url.host, 'backend.example');
+        final items = catalogItems;
+        if (items == null) return http.Response('Not found', 404);
+        return _json({
+          'tiers': [
+            {'rarity': 'epic', 'weight': 2, 'chance': 1, 'duplicateRefund': 13},
+          ],
+          'items': [
+            for (final item in items)
+              {
+                'itemId': item.id,
+                'name': item.name,
+                'category': item.category.name,
+                'rarity': item.rarity.name,
+                'imageUrl':
+                    item.imageUrl ?? 'https://art.example/${item.id}.png',
+              },
           ],
         });
       case 'POST /pet/packs/buy':
@@ -87,7 +120,258 @@ class _Collection {
   http.Response _json(Object data) => http.Response(jsonEncode(data), 200);
 }
 
+HttpPetPackService _serviceFor(_Collection collection) {
+  final client = MockClient((request) async => collection.respond(request));
+  addTearDown(client.close);
+  return HttpPetPackService(
+    baseUrl: 'https://backend.example',
+    supabaseUrl: 'https://database.example',
+    supabasePublishableKey: 'test-key',
+    auth: _Token(),
+    client: client,
+  );
+}
+
 void main() {
+  test(
+    'Catalog metadata keeps bundled art and the roll decides rarity',
+    () async {
+      final collection = _Collection()..unopened = 1;
+      collection.catalogItems = [
+        PetItem(
+          collection.item.id,
+          'Commencement Cap',
+          PetItemCategory.hats,
+          null,
+          rarity: PetRarity.epic,
+        ),
+      ];
+      final service = _serviceFor(collection);
+
+      final state = await service.load();
+      expect(state.catalog.items.single.rarity, PetRarity.epic);
+      expect(state.catalog.tiers.single.weight, 2);
+
+      final reward = (await service.open(1)).rewards.single.item;
+      expect(reward.name, 'Commencement Cap');
+      expect(reward.asset, collection.item.asset);
+      expect(reward.rarity, PetRarity.uncommon);
+    },
+  );
+
+  test('An unknown roll survives a catalog 404', () async {
+    final service = _serviceFor(
+      _Collection()
+        ..item = _remoteHat
+        ..unopened = 1,
+    );
+
+    final state = await service.load();
+    expect(state.catalog.items, petItemCatalog);
+
+    final reward = (await service.open(1)).rewards.single.item;
+    expect(reward.id, _remoteHat.id);
+    expect(reward.rarity, PetRarity.epic);
+    expect(petItemImageProvider(reward), isNull);
+  });
+
+  testWidgets('Server-only hat appears in the index, reveal and wardrobe', (
+    tester,
+  ) async {
+    final collection = _Collection()
+      ..unopened = 1
+      ..item = _remoteHat
+      ..catalogItems = [_remoteHat];
+    final service = _serviceFor(collection);
+    final router = GoRouter(
+      initialLocation: '/pet/pack',
+      routes: [
+        GoRoute(
+          path: '/pet/pack',
+          builder: (_, _) => PetPackScreen(service: service),
+        ),
+        GoRoute(
+          path: '/pet/customize',
+          builder: (_, _) =>
+              PetCustomizationScreen(wardrobe: true, service: service),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.binding.setSurfaceSize(const Size(440, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Pack Index'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('EPIC · 100.00% · 13 gems back for duplicates'),
+      findsOneWidget,
+    );
+    expect(find.text(_remoteHat.name), findsOneWidget);
+    expect(find.textContaining('COMMON ·'), findsNothing);
+    await tester.tapAt(const Offset(10, 100));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open a pack'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Tear open'));
+    await tester.pumpAndSettle();
+    expect(find.text(_remoteHat.name), findsOneWidget);
+    expect(
+      tester
+          .widget<Image>(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is Image &&
+                  widget.image == NetworkImage(_remoteHat.imageUrl!),
+            ),
+          )
+          .image,
+      NetworkImage(_remoteHat.imageUrl!),
+    );
+    expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Customize'));
+    await tester.pumpAndSettle();
+    expect(find.text(_remoteHat.name), findsOneWidget);
+    expect(find.text('Graduation Cap'), findsOneWidget);
+    final hatCard = find
+        .ancestor(
+          of: find.text(_remoteHat.name),
+          matching: find.byWidgetPredicate((widget) => widget is Row),
+        )
+        .first;
+    await tester.tap(find.descendant(of: hatCard, matching: find.text('Wear')));
+    await tester.pumpAndSettle();
+    expect(find.text('Wearing'), findsOneWidget);
+    expect(collection.equipped['hats'], _remoteHat.id);
+  });
+  for (final (name, count, duplicate) in [
+    ('single pack', 1, false),
+    ('duplicate pack', 1, true),
+    ('ten packs', 10, true),
+  ]) {
+    testWidgets('$name fits at 320×568 with 2× text', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 568));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final item = petItemCatalog.firstWhere(
+        (item) => item.rarity == PetRarity.legendary,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: PetPackReveal(
+            opening: PackOpening(
+              List.filled(
+                count,
+                PackReward(
+                  item,
+                  duplicate,
+                  duplicate ? item.rarity.duplicateRefund : 0,
+                ),
+              ),
+              500,
+              0,
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Tear open'));
+      await tester.pump();
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(tester.takeException(), isNull);
+      }
+      final done = find.text('Done').hitTestable();
+      expect(done, findsOneWidget);
+      final ending = find.text(
+        count == 10
+            ? '+${count * item.rarity.duplicateRefund} gems'
+            : duplicate
+            ? '+${item.rarity.duplicateRefund}'
+            : 'Added to your wardrobe',
+      );
+      expect(ending.hitTestable(), findsOneWidget);
+      expect(
+        tester.getBottomRight(ending).dy,
+        lessThan(tester.getTopLeft(done).dy),
+      );
+    });
+  }
+
+  testWidgets('Reduced motion goes straight to the duplicate refund', (
+    tester,
+  ) async {
+    final item = petItemCatalog.firstWhere(
+      (item) => item.rarity == PetRarity.rare,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: PetPackReveal(
+            opening: PackOpening(
+              [PackReward(item, true, item.rarity.duplicateRefund)],
+              106,
+              0,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('+6 gems'), findsOneWidget);
+    expect(
+      find.text('Duplicate! Converted to +6 gems').hitTestable(),
+      findsOneWidget,
+    );
+    expect(find.text('Duplicates turn into gems'), findsOneWidget);
+    for (final rarity in PetRarity.values) {
+      expect(find.text('+${rarity.duplicateRefund}'), findsOneWidget);
+    }
+    expect(find.text('106'), findsOneWidget);
+    expect(find.text('Done').hitTestable(), findsOneWidget);
+    expect(find.text('Tear open'), findsNothing);
+  });
+
+  testWidgets('Duplicate reveal uses the catalog refund table', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: PetPackReveal(
+            opening: PackOpening(
+              [PackReward(_remoteHat, true, 13)],
+              113,
+              0,
+              catalog: PetPackCatalog(
+                [_remoteHat],
+                [PetPackTier(PetRarity.epic, 2, 1, 13)],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('+13 gems'), findsOneWidget);
+    expect(find.text('+13'), findsOneWidget);
+    expect(find.text('+10'), findsNothing);
+  });
+
   test(
     'Opening is capped at ten packs and keeps every duplicate refund',
     () async {
@@ -118,7 +402,7 @@ void main() {
   );
 
   testWidgets(
-    'A left-to-right tear spins the best reward in its rarity color',
+    'A left-to-right tear keeps the card neutral until the flip reveals rarity',
     (tester) async {
       final common = petItemCatalog.firstWhere(
         (item) => item.rarity == PetRarity.common,
@@ -137,7 +421,8 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      // The sealed pack sways until the swipe completes.
+      await tester.pump(const Duration(milliseconds: 200));
       final swipe = tester.getRect(
         find.byKey(const ValueKey('pack-tear-swipe')),
       );
@@ -145,9 +430,10 @@ void main() {
       final right = Offset(swipe.right - 8, swipe.top + 22);
 
       await tester.dragFrom(right, left - right);
-      await tester.pumpAndSettle();
-      await tester.dragFrom(left, const Offset(60, 0));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.dragFrom(left, (right - left) * .45);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('Tear open'), findsOneWidget);
 
       await tester.dragFrom(left, right - left);
@@ -160,23 +446,98 @@ void main() {
         return (decoration.border! as Border).top.color;
       }
 
-      expect(cardColor(), const Color(0xFFB478FF));
-      expect(find.text('Opening pack…'), findsOneWidget);
-      await tester.pumpAndSettle();
-      expect(cardColor(), const Color(0xFFB478FF));
+      // Face-down cards stay neutral so the rarity is not spoiled.
+      final neutral = const Color(0xB3FFFFFF);
+      expect(cardColor(), neutral);
+      expect(find.text('Skip'), findsOneWidget);
       expect(find.text(epic.name), findsNothing);
-
-      await tester.tap(find.text('Flip card'));
+      await tester.pump(const Duration(seconds: 4));
+      expect(cardColor(), neutral);
+      expect(find.text(epic.name), findsNothing);
       await tester.pumpAndSettle();
       expect(cardColor(), const Color(0xFFB478FF));
-      expect(find.text('2 packs opened · EPIC best pull'), findsOneWidget);
+      expect(find.text('2 packs opened'), findsOneWidget);
+      expect(find.text('EPIC best pull'), findsOneWidget);
     },
   );
+
+  testWidgets('Done stays on screen after revealing ten packs', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final common = petItemCatalog.firstWhere(
+      (item) => item.rarity == PetRarity.common,
+    );
+    final epic = petItemCatalog.firstWhere(
+      (item) => item.rarity == PetRarity.epic,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PetPackReveal(
+          opening: PackOpening(
+            [
+              for (var i = 0; i < 9; i++)
+                PackReward(common, i > 0, i > 0 ? 2 : 0),
+              PackReward(epic, false, 0),
+            ],
+            100,
+            0,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('84'), findsOneWidget);
+    await tester.tap(find.text('Tear open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Skip').hitTestable(), findsOneWidget);
+    expect(find.text('Opening 10 packs…'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 7300));
+    expect(find.text('DUPLICATE'), findsNWidgets(8));
+    await tester.pumpAndSettle();
+    expect(find.text('Done').hitTestable(), findsOneWidget);
+    expect(find.text('10 packs opened'), findsOneWidget);
+    expect(find.text('2 new'), findsOneWidget);
+    expect(find.text('8 duplicates'), findsOneWidget);
+    expect(find.text('+16 gems'), findsOneWidget);
+    expect(find.text('100'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Skip credits every duplicate and jumps to Done', (tester) async {
+    final item = petItemCatalog.firstWhere(
+      (item) => item.rarity == PetRarity.rare,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PetPackReveal(
+          opening: PackOpening(
+            List.filled(
+              10,
+              PackReward(item, true, item.rarity.duplicateRefund),
+            ),
+            106,
+            0,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('46'), findsOneWidget);
+    await tester.tap(find.text('Tear open'));
+    await tester.pump();
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(find.text('106'), findsOneWidget);
+    expect(find.text('0 new'), findsOneWidget);
+    expect(find.text('10 duplicates'), findsOneWidget);
+    expect(find.text('+60 gems'), findsOneWidget);
+    expect(find.text('Done').hitTestable(), findsOneWidget);
+    expect(find.text('Skip'), findsNothing);
+  });
 
   testWidgets('Buy a bundle, reveal a reward and wear it in the wardrobe', (
     tester,
   ) async {
-    await tester.binding.setSurfaceSize(const Size(440, 1000));
+    await tester.binding.setSurfaceSize(const Size(320, 568));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final collection = _Collection();
     final client = MockClient((request) async => collection.respond(request));
@@ -209,6 +570,10 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(FinStylePack)), const Size(164, 205));
+    expect(tester.takeException(), isNull);
+    await tester.binding.setSurfaceSize(const Size(440, 1000));
+    await tester.pumpAndSettle();
     expect(find.text('1 pack'), findsOneWidget);
     expect(find.text('5 packs'), findsOneWidget);
     expect(find.text('10 packs'), findsOneWidget);
@@ -228,11 +593,13 @@ void main() {
     expect(find.text('5 unopened'), findsOneWidget);
 
     await tester.tap(find.text('Open a pack'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Tear open'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
     expect(find.text(collection.item.name), findsNothing);
-    await tester.tap(find.text('Flip card'));
     await tester.pumpAndSettle();
     expect(find.text(collection.item.name), findsOneWidget);
     await tester.tap(find.text('Done'));
@@ -240,12 +607,14 @@ void main() {
     expect(find.text('4 unopened'), findsOneWidget);
 
     await tester.tap(find.text('Open max (4)'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Tear open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Flip card'));
-    await tester.pumpAndSettle();
-    expect(find.text('16 gems refunded for duplicates'), findsOneWidget);
+    expect(find.text('0 new'), findsOneWidget);
+    expect(find.text('4 duplicates'), findsOneWidget);
+    expect(find.text('+16 gems'), findsOneWidget);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(find.text('0 unopened'), findsOneWidget);

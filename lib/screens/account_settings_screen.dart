@@ -9,11 +9,14 @@ import '../data/app_state.dart';
 import '../data/avatar_draft_controller.dart';
 import '../data/profile_gateway.dart';
 import '../theme/app_theme.dart';
+import '../widgets/auth_widgets.dart';
 import '../widgets/profile_avatar.dart';
+import '../widgets/sticker.dart';
 import 'avatar_crop_screen.dart';
 
-const _navy = Color(0xFF001A3D);
-const _page = Color(0xFFFAFAFA);
+const _navy = NaviColors.ink;
+const _page = NaviColors.shallows;
+const _divider = Divider(height: 2, thickness: 2, color: NaviColors.ink);
 
 String _roleLabel(String? role) => switch (role) {
   'student' => 'Student',
@@ -38,42 +41,61 @@ class AccountSettingsScreen extends StatelessWidget {
       backgroundColor: _page,
       appBar: _appBar(context, 'Profile & Settings'),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 32, 20, 48),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
-          Center(
-            child: _AccountAvatar(name: name, pickImage: pickImage),
-          ),
-          const SizedBox(height: 18),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              color: _navy,
+          StickerCard(
+            radius: 28,
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    _AccountAvatar(name: name, pickImage: pickImage),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name, style: NaviText.display(24, height: 1.1)),
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 3,
+                            ),
+                            decoration: Sticker.box(
+                              color: NaviColors.gold,
+                              radius: 16,
+                              depth: 0,
+                            ),
+                            child: Text(
+                              _roleLabel(user?.role),
+                              style: NaviText.display(14),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            email,
+                            style: NaviText.body(13, color: NaviColors.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () => context.push('/account/edit'),
+                    style: _outlineStyle(),
+                    child: const Text('Edit Profile'),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            _roleLabel(user?.role),
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 16, color: Color(0xFF555861)),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            email,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14, color: Color(0xFF555861)),
-          ),
-          const SizedBox(height: 16),
-          Center(
-            child: OutlinedButton(
-              onPressed: () => context.push('/account/edit'),
-              style: _outlineStyle(),
-              child: const Text('Edit Profile'),
-            ),
-          ),
-          const SizedBox(height: 48),
+          const SizedBox(height: 20),
           _SettingsCard(
             title: 'ACCOUNT',
             items: [
@@ -89,7 +111,7 @@ class AccountSettingsScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 16),
           _SettingsCard(
             title: 'SETTINGS',
             items: [
@@ -121,7 +143,7 @@ class AccountSettingsScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 16),
           _SettingsCard(
             title: 'PRIVACY & SUPPORT',
             items: [
@@ -142,12 +164,12 @@ class AccountSettingsScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 56),
+          const SizedBox(height: 24),
           OutlinedButton(
             onPressed: appState.isBusy
                 ? null
                 : () => context.read<AppState>().signOut(),
-            style: _outlineStyle(foreground: Colors.red),
+            style: _outlineStyle(foreground: NaviColors.danger, fill: false),
             child: const Text('Sign Out'),
           ),
         ],
@@ -311,7 +333,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               onEdit: _saving ? null : _pickAvatar,
               avatar: _Avatar(
                 name: _name.text,
-                color: AppColors.blue,
+                color: NaviColors.sharkBlue,
                 radius: 48,
                 imageBytes: previewBytes,
                 imageUrl: appState.activeUser?.avatarUrl,
@@ -359,26 +381,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ],
             onChanged: (v) => setState(() => _role = v),
           ),
-          const SizedBox(height: 48),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEAF1FF),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.shield_outlined, color: _navy),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Your profile information is private and used to personalize your campus navigation experience.',
-                    style: TextStyle(color: Color(0xFF555861), height: 1.45),
-                  ),
-                ),
-              ],
-            ),
+          const SizedBox(height: 28),
+          const SharkTip(
+            text:
+                'Your profile information is private and used to personalize your campus navigation experience.',
           ),
         ],
       ),
@@ -417,17 +423,10 @@ class ManageAccountScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        name,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: _navy,
-                        ),
-                      ),
+                      Text(name, style: NaviText.display(20)),
                       Text(
                         email,
-                        style: const TextStyle(color: Color(0xFF555861)),
+                        style: NaviText.body(14, color: NaviColors.muted),
                       ),
                     ],
                   ),
@@ -443,20 +442,20 @@ class ManageAccountScreen extends StatelessWidget {
                 _KeyValue(
                   label: 'Campus Role',
                   value: _roleLabel(user?.role),
-                  valueColor: Color(0xFFDCE9FF),
+                  valueColor: NaviColors.swatchBlue,
                 ),
-                const Divider(height: 1),
+                _divider,
                 const _KeyValue(
                   label: 'Status',
                   value: 'Active',
-                  valueColor: Color(0xFFFFE28A),
+                  valueColor: NaviColors.swatchSun,
                 ),
-                const Divider(height: 1),
+                _divider,
                 const ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(
                     Icons.verified_outlined,
-                    color: Color(0xFF0BAD85),
+                    color: NaviColors.kelp,
                   ),
                   title: Text('Connected with CSULB SSO'),
                 ),
@@ -473,13 +472,13 @@ class ManageAccountScreen extends StatelessWidget {
                   'Manage connected campus account',
                   () => _prototypeNotice(context),
                 ),
-                const Divider(height: 1),
+                _divider,
                 _ManageTile(
                   Icons.download_outlined,
                   'Export Navipet data',
                   () => _prototypeNotice(context),
                 ),
-                const Divider(height: 1),
+                _divider,
                 _ManageTile(
                   Icons.logout,
                   'Sign Out',
@@ -491,25 +490,28 @@ class ManageAccountScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 46),
-          const Text(
+          Text(
             '⚠ DANGER ZONE',
-            style: TextStyle(
-              color: Color(0xFFD71920),
-              fontWeight: FontWeight.w600,
-            ),
+            style: NaviText.display(15, color: NaviColors.danger),
           ),
           const SizedBox(height: 10),
           Container(
+            margin: const EdgeInsets.only(bottom: 4),
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xFFFFB8B8)),
-              borderRadius: BorderRadius.circular(12),
+            decoration: Sticker.box(
+              color: NaviColors.swatchCoral,
+              radius: 22,
+              depth: 4,
             ),
             child: Column(
               children: [
-                const Text(
+                Text(
                   'Deleting your account will permanently remove all associated Navipet data, including saved routes and preferences. This action requires secondary confirmation.',
-                  style: TextStyle(color: Color(0xFF555861), height: 1.45),
+                  style: NaviText.body(
+                    14,
+                    weight: FontWeight.w600,
+                    height: 1.4,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 SizedBox(
@@ -518,7 +520,7 @@ class ManageAccountScreen extends StatelessWidget {
                     onPressed: () => _showDeleteDialog(context),
                     icon: const Icon(Icons.delete_outline, size: 18),
                     label: const Text('Delete Navipet Account'),
-                    style: _outlineStyle(foreground: Colors.red),
+                    style: _outlineStyle(foreground: NaviColors.danger),
                   ),
                 ),
               ],
@@ -543,26 +545,36 @@ class _AccessibilityScreenState extends State<AccessibilityScreen> {
     children: [
       _sectionTitle(title),
       Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: const Color(0xFFDDDEE2)),
-          borderRadius: BorderRadius.circular(16),
-        ),
+        margin: const EdgeInsets.only(bottom: 4),
+        decoration: Sticker.box(radius: 22, depth: 4),
         child: Column(
           children: [
             for (var i = 0; i < rows.length; i++) ...[
               SwitchListTile(
                 value: values[rows[i].$1] ?? false,
                 onChanged: (v) => setState(() => values[rows[i].$1] = v),
-                activeThumbColor: _navy,
-                title: Text(rows[i].$1),
-                subtitle: rows[i].$2 == null ? null : Text(rows[i].$2!),
+                activeThumbColor: NaviColors.ink,
+                activeTrackColor: NaviColors.gold,
+                inactiveThumbColor: NaviColors.ink,
+                inactiveTrackColor: NaviColors.white,
+                trackOutlineColor: const WidgetStatePropertyAll(NaviColors.ink),
+                title: Text(rows[i].$1, style: NaviText.body(16)),
+                subtitle: rows[i].$2 == null
+                    ? null
+                    : Text(
+                        rows[i].$2!,
+                        style: NaviText.body(
+                          13,
+                          weight: FontWeight.w600,
+                          color: NaviColors.muted,
+                        ),
+                      ),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 2,
                 ),
               ),
-              if (i != rows.length - 1) const Divider(height: 1),
+              if (i != rows.length - 1) _divider,
             ],
           ],
         ),
@@ -618,16 +630,9 @@ class _PrivacyPermissionsScreenState extends State<PrivacyPermissionsScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.policy_outlined, size: 17, color: _navy),
-            SizedBox(width: 5),
-            Text(
-              'Privacy Policy',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: _navy,
-              ),
-            ),
+            Icon(Icons.policy_outlined, size: 18, color: _navy),
+            SizedBox(width: 6),
+            Text('Privacy Policy', style: _policyStyle),
           ],
         ),
       ),
@@ -635,26 +640,16 @@ class _PrivacyPermissionsScreenState extends State<PrivacyPermissionsScreen> {
     body: ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text(
-          'Manage how NaviPet uses your data to provide campus navigation. We prioritize your privacy and only use data essential for your experience.',
-          style: TextStyle(fontSize: 16, color: Color(0xFF555861), height: 1.5),
+        const SharkTip(
+          text:
+              'Manage how NaviPet uses your data to provide campus navigation. We prioritize your privacy and only use data essential for your experience.',
         ),
         const SizedBox(height: 28),
-        const Text(
-          'App Permissions',
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            color: _navy,
-          ),
-        ),
+        Text('App Permissions', style: NaviText.display(22)),
         const SizedBox(height: 14),
         Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border.all(color: const Color(0xFFC9CED8)),
-            borderRadius: BorderRadius.circular(14),
-          ),
+          margin: const EdgeInsets.only(bottom: 4),
+          decoration: Sticker.box(radius: 22, depth: 4),
           child: Column(
             children: [
               const _PermissionTile(
@@ -663,40 +658,48 @@ class _PrivacyPermissionsScreenState extends State<PrivacyPermissionsScreen> {
                 'Used for map guidance',
                 'Always',
               ),
-              const Divider(height: 1),
+              _divider,
               SwitchListTile(
                 value: precise,
                 onChanged: (v) => setState(() => precise = v),
-                activeTrackColor: AppColors.yellow,
-                title: const Text(
-                  'Precise Location',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                activeThumbColor: NaviColors.ink,
+                activeTrackColor: NaviColors.gold,
+                inactiveThumbColor: NaviColors.ink,
+                inactiveTrackColor: NaviColors.white,
+                trackOutlineColor: const WidgetStatePropertyAll(NaviColors.ink),
+                title: Text('Precise Location', style: NaviText.body(14)),
+                subtitle: Text(
+                  'Required for turn-by-turn',
+                  style: NaviText.body(
+                    13,
+                    weight: FontWeight.w600,
+                    color: NaviColors.muted,
+                  ),
                 ),
-                subtitle: const Text('Required for turn-by-turn'),
                 secondary: const Icon(Icons.gps_fixed, color: _navy),
               ),
-              const Divider(height: 1),
+              _divider,
               const _PermissionTile(
                 Icons.camera_alt_outlined,
                 'Camera for Indoor AR',
                 'Required to scan signs',
                 'Enabled',
               ),
-              const Divider(height: 1),
+              _divider,
               const _PermissionTile(
                 Icons.explore_outlined,
                 'Motion and Orientation',
                 null,
                 'Enabled',
               ),
-              const Divider(height: 1),
+              _divider,
               const _PermissionTile(
                 Icons.notifications_none,
                 'Notifications',
                 null,
                 'On',
               ),
-              const Divider(height: 1),
+              _divider,
               const _PermissionTile(
                 Icons.calendar_today_outlined,
                 'Calendar Access',
@@ -707,14 +710,7 @@ class _PrivacyPermissionsScreenState extends State<PrivacyPermissionsScreen> {
           ),
         ),
         const SizedBox(height: 38),
-        const Text(
-          'Activity History',
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            color: _navy,
-          ),
-        ),
+        Text('Activity History', style: NaviText.display(22)),
         const SizedBox(height: 14),
         _historyCard(
           context,
@@ -736,73 +732,58 @@ class _PrivacyPermissionsScreenState extends State<PrivacyPermissionsScreen> {
   );
 }
 
-PreferredSizeWidget _appBar(BuildContext context, String title) => AppBar(
-  backgroundColor: _page,
-  surfaceTintColor: _page,
-  centerTitle: true,
-  elevation: 0,
-  scrolledUnderElevation: 0,
-  title: Text(
-    title,
-    style: const TextStyle(
-      fontSize: 21,
-      fontWeight: FontWeight.w700,
-      color: _navy,
-    ),
-  ),
-  leading: IconButton(
-    onPressed: () => context.canPop() ? context.pop() : context.go('/map'),
-    icon: const Icon(Icons.arrow_back, color: _navy),
-  ),
+const _policyStyle = TextStyle(
+  fontFamily: NaviFonts.body,
+  fontSize: 13,
+  fontWeight: FontWeight.w800,
+  color: NaviColors.ink,
 );
-ButtonStyle _outlineStyle({Color foreground = _navy}) =>
+
+PreferredSizeWidget _appBar(BuildContext context, String title) => authAppBar(
+  title: title,
+  onBack: () => context.canPop() ? context.pop() : context.go('/map'),
+);
+ButtonStyle _outlineStyle({Color foreground = _navy, bool fill = true}) =>
     OutlinedButton.styleFrom(
       foregroundColor: foreground,
-      side: BorderSide(color: foreground),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      shape: const StadiumBorder(),
+      backgroundColor: fill ? NaviColors.white : Colors.transparent,
+      side: BorderSide(color: foreground, width: Sticker.border),
+      minimumSize: const Size(44, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+      textStyle: NaviText.display(17),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
     );
 ButtonStyle _filledStyle() => FilledButton.styleFrom(
-  backgroundColor: _navy,
-  foregroundColor: Colors.white,
-  padding: const EdgeInsets.symmetric(vertical: 15),
-  shape: const StadiumBorder(),
+  backgroundColor: NaviColors.gold,
+  foregroundColor: NaviColors.ink,
+  disabledBackgroundColor: NaviColors.gold.withValues(alpha: .55),
+  disabledForegroundColor: NaviColors.ink,
+  minimumSize: const Size(44, 56),
+  textStyle: NaviText.display(20),
+  side: const BorderSide(color: NaviColors.ink, width: Sticker.border),
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
 );
 Widget _label(String value) => Padding(
-  padding: const EdgeInsets.only(bottom: 5),
-  child: Text(
-    value,
-    style: const TextStyle(fontSize: 13, color: Color(0xFF555861)),
-  ),
+  padding: const EdgeInsets.only(left: 2, bottom: 6),
+  child: Text(value, style: NaviText.display(16, weight: FontWeight.w600)),
 );
-InputDecoration _fieldDecoration(IconData icon) => InputDecoration(
-  prefixIcon: Icon(icon),
-  filled: true,
-  fillColor: const Color(0xFFF3F3F4),
-  border: OutlineInputBorder(
-    borderSide: BorderSide.none,
-    borderRadius: BorderRadius.circular(8),
-  ),
-);
+InputDecoration _fieldDecoration(IconData icon) =>
+    authInputDecoration(prefixIcon: icon);
 Widget _sectionTitle(String value) => Padding(
-  padding: const EdgeInsets.only(left: 8, bottom: 8),
+  padding: const EdgeInsets.only(left: 4, bottom: 6),
   child: Text(
     value,
-    style: const TextStyle(
-      fontSize: 15,
-      fontWeight: FontWeight.w600,
-      color: Color(0xFF454852),
-      letterSpacing: .2,
+    style: NaviText.display(
+      14,
+      weight: FontWeight.w600,
+      color: NaviColors.muted,
     ),
   ),
 );
-Widget _plainCard(Widget child) => Container(
+Widget _plainCard(Widget child) => StickerCard(
+  radius: 22,
+  depth: 4,
   padding: const EdgeInsets.all(16),
-  decoration: BoxDecoration(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(14),
-    boxShadow: AppShadows.soft,
-  ),
   child: child,
 );
 
@@ -822,22 +803,14 @@ class _Avatar extends StatelessWidget {
   final Uint8List? imageBytes;
   final ValueChanged<String>? onImageError;
   @override
-  Widget build(BuildContext context) => CircleAvatar(
-    radius: radius + 2,
-    backgroundColor: _navy,
-    child: ProfileAvatar(
-      name: name,
-      color: color ?? AppColors.blue,
-      size: radius * 2,
-      imageUrl: imageUrl,
-      imageBytes: imageBytes,
-      onImageError: onImageError,
-      initialStyle: TextStyle(
-        fontSize: radius * .72,
-        color: Colors.white,
-        fontWeight: FontWeight.w700,
-      ),
-    ),
+  Widget build(BuildContext context) => ProfileAvatar(
+    name: name,
+    color: color ?? NaviColors.sharkBlue,
+    size: radius * 2,
+    imageUrl: imageUrl,
+    imageBytes: imageBytes,
+    onImageError: onImageError,
+    initialStyle: NaviText.display(radius * .8),
   );
 }
 
@@ -873,11 +846,11 @@ class _EditableAvatar extends StatelessWidget {
             onPressed: busy ? null : onEdit,
             visualDensity: VisualDensity.compact,
             style: IconButton.styleFrom(
-              backgroundColor: _navy,
-              foregroundColor: Colors.white,
-              disabledBackgroundColor: const Color(0xFF7A8699),
-              disabledForegroundColor: Colors.white,
-              side: const BorderSide(color: Colors.white, width: 2),
+              backgroundColor: NaviColors.gold,
+              foregroundColor: NaviColors.ink,
+              disabledBackgroundColor: NaviColors.white,
+              disabledForegroundColor: NaviColors.muted,
+              side: const BorderSide(color: NaviColors.ink, width: 2.5),
             ),
             icon: const Icon(Icons.edit, size: 18),
           ),
@@ -956,48 +929,46 @@ class _SettingsCard extends StatelessWidget {
   final String title;
   final List<_SettingsItem> items;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(24),
-      boxShadow: AppShadows.card,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 14,
-            color: Color(0xFF454852),
-            letterSpacing: .5,
-          ),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _sectionTitle(title),
+      Container(
+        margin: const EdgeInsets.only(bottom: 4),
+        decoration: Sticker.box(radius: 22, depth: 4),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              ListTile(
+                dense: true,
+                minTileHeight: 48,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                leading: Icon(items[i].icon, color: _navy, size: 22),
+                title: Text(items[i].label, style: NaviText.body(15)),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (items[i].trailing != null)
+                      Text(
+                        items[i].trailing!,
+                        style: NaviText.body(
+                          14,
+                          weight: FontWeight.w600,
+                          color: NaviColors.muted,
+                        ),
+                      ),
+                    const Icon(Icons.chevron_right, color: _navy),
+                  ],
+                ),
+                onTap: items[i].onTap,
+              ),
+              if (i != items.length - 1) _divider,
+            ],
+          ],
         ),
-        const SizedBox(height: 8),
-        for (var i = 0; i < items.length; i++) ...[
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            leading: Icon(items[i].icon, color: _navy, size: 23),
-            title: Text(items[i].label, style: const TextStyle(fontSize: 16)),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (items[i].trailing != null)
-                  Text(
-                    items[i].trailing!,
-                    style: const TextStyle(color: Color(0xFF666872)),
-                  ),
-                const Icon(Icons.chevron_right, color: Color(0xFFC4C7CE)),
-              ],
-            ),
-            onTap: items[i].onTap,
-          ),
-          if (i != items.length - 1) const Divider(height: 1),
-        ],
-      ],
-    ),
+      ),
+    ],
   );
 }
 
@@ -1014,14 +985,11 @@ class _KeyValue extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 10),
     child: Row(
       children: [
-        Expanded(child: Text(label, style: const TextStyle(fontSize: 16))),
+        Expanded(child: Text(label, style: NaviText.body(15))),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: valueColor,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(value),
+          decoration: Sticker.box(color: valueColor, radius: 16, depth: 0),
+          child: Text(value, style: NaviText.display(14)),
         ),
       ],
     ),
@@ -1036,12 +1004,9 @@ class _ManageTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
     contentPadding: EdgeInsets.zero,
-    leading: CircleAvatar(
-      backgroundColor: const Color(0xFFF2F3F5),
-      child: Icon(icon, color: _navy, size: 19),
-    ),
-    title: Text(label),
-    trailing: const Icon(Icons.chevron_right, color: Color(0xFFC4C7CE)),
+    leading: Icon(icon, color: _navy, size: 22),
+    title: Text(label, style: NaviText.body(15)),
+    trailing: const Icon(Icons.chevron_right, color: _navy),
     onTap: onTap,
   );
 }
@@ -1054,14 +1019,23 @@ class _PermissionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
     leading: Icon(icon, color: _navy),
-    title: Text(
-      title,
-      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-    ),
-    subtitle: subtitle == null ? null : Text(subtitle!),
+    title: Text(title, style: NaviText.body(14)),
+    subtitle: subtitle == null
+        ? null
+        : Text(
+            subtitle!,
+            style: NaviText.body(
+              13,
+              weight: FontWeight.w600,
+              color: NaviColors.muted,
+            ),
+          ),
     trailing: Row(
       mainAxisSize: MainAxisSize.min,
-      children: [Text(value), const Icon(Icons.chevron_right, size: 18)],
+      children: [
+        Text(value, style: NaviText.body(14, weight: FontWeight.w600)),
+        const Icon(Icons.chevron_right, size: 18, color: _navy),
+      ],
     ),
   );
 }
@@ -1073,12 +1047,9 @@ Widget _historyCard(
   String description,
   String button,
 ) => Container(
+  margin: const EdgeInsets.only(bottom: 4),
   padding: const EdgeInsets.all(16),
-  decoration: BoxDecoration(
-    color: Colors.white,
-    border: Border.all(color: const Color(0xFFC9CED8)),
-    borderRadius: BorderRadius.circular(14),
-  ),
+  decoration: Sticker.box(radius: 22, depth: 4),
   child: Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -1086,11 +1057,18 @@ Widget _historyCard(
         children: [
           Icon(icon, color: _navy),
           const SizedBox(width: 9),
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(title, style: NaviText.display(16)),
         ],
       ),
       const SizedBox(height: 8),
-      Text(description, style: const TextStyle(color: Color(0xFF555861))),
+      Text(
+        description,
+        style: NaviText.body(
+          14,
+          weight: FontWeight.w600,
+          color: NaviColors.muted,
+        ),
+      ),
       const SizedBox(height: 14),
       SizedBox(
         width: double.infinity,
@@ -1106,22 +1084,37 @@ Widget _historyCard(
 void _prototypeNotice(
   BuildContext context, [
   String message = 'This control is ready for backend integration.',
-]) => ScaffoldMessenger.of(
-  context,
-).showSnackBar(SnackBar(content: Text(message)));
+]) => ScaffoldMessenger.of(context).showSnackBar(
+  SnackBar(
+    content: Text(message, style: NaviText.body(14, color: NaviColors.white)),
+    backgroundColor: NaviColors.ink,
+    behavior: SnackBarBehavior.floating,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+  ),
+);
 void _showDeleteDialog(BuildContext context) => showDialog<void>(
   context: context,
   builder: (dialogContext) => AlertDialog(
-    title: const Text('Delete Navipet Account?'),
-    content: const Text(
+    backgroundColor: NaviColors.paper,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(24),
+      side: const BorderSide(color: NaviColors.ink, width: Sticker.border),
+    ),
+    title: Text('Delete Navipet Account?', style: NaviText.display(22)),
+    content: Text(
       'This prototype does not delete any data. The backend team can connect account deletion here.',
+      style: NaviText.body(15, weight: FontWeight.w600),
     ),
     actions: [
       TextButton(
+        style: authLinkStyle(size: 15),
         onPressed: () => Navigator.pop(dialogContext),
         child: const Text('Cancel'),
       ),
       FilledButton(
+        style: _filledStyle().copyWith(
+          minimumSize: const WidgetStatePropertyAll(Size(44, 44)),
+        ),
         onPressed: () => Navigator.pop(dialogContext),
         child: const Text('Confirm UI'),
       ),

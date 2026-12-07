@@ -25,6 +25,7 @@ import '../widgets/account_button.dart';
 import '../widgets/route_preview_sheet.dart';
 import '../widgets/search_bar_field.dart';
 import '../widgets/search_overlay.dart';
+import '../widgets/sticker.dart';
 import '../widgets/travel_mode_selector.dart';
 import '../widgets/outdoor_ar_entry_button.dart';
 
@@ -548,19 +549,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     required String label,
     required VoidCallback onPressed,
     bool selected = false,
-  }) => Material(
-    color: selected ? AppColors.navy : Colors.white,
-    elevation: 3,
-    shape: const CircleBorder(),
-    child: Semantics(
-      label: label,
-      button: true,
-      child: IconButton(
-        tooltip: label,
-        onPressed: onPressed,
-        icon: Icon(icon, color: selected ? Colors.white : AppColors.navy),
-      ),
-    ),
+  }) => StickerIconButton(
+    icon: icon,
+    tooltip: label,
+    onPressed: onPressed,
+    color: selected ? NaviColors.gold : NaviColors.white,
+    size: 48,
   );
 
   Future<void> _showMapTypePicker() async {
@@ -568,6 +562,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
+      backgroundColor: NaviColors.paper,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        side: BorderSide(color: NaviColors.ink, width: Sticker.border),
+      ),
       builder: (context) => SafeArea(
         child: StatefulBuilder(
           builder: (context, setSheetState) => SizedBox(
@@ -575,24 +574,25 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
-                const ListTile(
-                  title: Text(
-                    'Map type',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
+                ListTile(title: Text('Map type', style: NaviText.display(20))),
                 _mapStyleOption('Standard', mapboxStyle),
                 _mapStyleOption('Satellite', mapboxSatelliteStyle),
                 _mapStyleOption('Terrain', mapboxTerrainStyle),
-                const Divider(height: AppSpacing.md),
-                const ListTile(
-                  title: Text(
-                    'Map details',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
+                Divider(
+                  height: AppSpacing.md,
+                  thickness: 2,
+                  color: NaviColors.ink.withValues(alpha: 0.15),
+                ),
+                ListTile(
+                  title: Text('Map details', style: NaviText.display(20)),
                 ),
                 SwitchListTile(
-                  secondary: const Icon(Icons.apartment_outlined),
+                  activeThumbColor: NaviColors.ink,
+                  activeTrackColor: NaviColors.gold,
+                  secondary: const Icon(
+                    Icons.apartment_outlined,
+                    color: NaviColors.ink,
+                  ),
                   title: const Text('Raised buildings'),
                   subtitle: const Text('Show 3D buildings and landmarks'),
                   value: _raisedBuildings,
@@ -606,7 +606,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                   },
                 ),
                 SwitchListTile(
-                  secondary: const Icon(Icons.directions_bike_outlined),
+                  activeThumbColor: NaviColors.ink,
+                  activeTrackColor: NaviColors.gold,
+                  secondary: const Icon(
+                    Icons.directions_bike_outlined,
+                    color: NaviColors.ink,
+                  ),
                   title: const Text('Bicycling'),
                   subtitle: const Text('Show bicycle-friendly map details'),
                   value: _bicycling,
@@ -663,10 +668,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           : style == mapboxTerrainStyle
           ? Icons.terrain_outlined
           : Icons.map_outlined,
+      color: NaviColors.ink,
     ),
-    title: Text(title),
+    title: Text(title, style: NaviText.body(16, weight: FontWeight.w800)),
     trailing: style == _mapStyle
-        ? const Icon(Icons.check, color: AppColors.navy)
+        ? const Icon(Icons.check_rounded, color: NaviColors.ink)
         : null,
     onTap: () => Navigator.of(context).pop(style),
   );
@@ -687,7 +693,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               tooltip: 'Indoor maps',
               onPressed: () => unawaited(_openVecIndoorMap()),
               icon: const Icon(Icons.apartment_outlined),
-              color: AppColors.navy,
+              color: NaviColors.ink,
             ),
             const AccountButton(),
           ],
@@ -754,33 +760,39 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               child: Semantics(
                 label: 'AR mode',
                 button: true,
-                child: SizedBox.square(
-                  dimension: 48,
-                  child: FloatingActionButton(
-                    heroTag: 'ar-mode',
-                    backgroundColor: Colors.white,
-                    foregroundColor: AppColors.navy,
-                    onPressed: () => context.push(
-                      Uri(
-                        path: '/ar',
-                        queryParameters: {
-                          if (state.destination.id != null)
-                            'destination': state.destination.id!,
-                        },
-                      ).toString(),
+                child: GestureDetector(
+                  onTap: () => context.push(
+                    Uri(
+                      path: '/ar',
+                      queryParameters: {
+                        if (state.destination.id != null)
+                          'destination': state.destination.id!,
+                      },
+                    ).toString(),
+                  ),
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    margin: const EdgeInsets.only(bottom: 3),
+                    decoration: Sticker.box(
+                      color: NaviColors.white,
+                      radius: 16,
+                      depth: 3,
                     ),
                     child: const FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          ArModeIcon(color: AppColors.navy, size: 22),
+                          ArModeIcon(color: NaviColors.ink, size: 22),
                           ExcludeSemantics(
                             child: Text(
                               'AR',
                               style: TextStyle(
+                                fontFamily: NaviFonts.display,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
+                                color: NaviColors.ink,
                                 height: 1.1,
                               ),
                             ),
@@ -796,16 +808,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           ],
           _mapTypeControls(),
           const SizedBox(height: AppSpacing.sm),
-          Semantics(
-            label: 'Center map on your location',
-            button: true,
-            child: FloatingActionButton.small(
-              heroTag: 'recenter',
-              backgroundColor: Colors.white,
-              foregroundColor: AppColors.navy,
-              onPressed: _centerOnBestKnownLocation,
-              child: const Icon(Icons.my_location),
-            ),
+          StickerIconButton(
+            icon: Icons.my_location,
+            tooltip: 'Center map on your location',
+            onPressed: _centerOnBestKnownLocation,
+            size: 48,
           ),
         ],
       ),
@@ -822,10 +829,14 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       left: 16,
       right: 16,
       top: top,
-      child: Material(
-        color: AppColors.accentSoft,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(padding: const EdgeInsets.all(12), child: Text(message)),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: Sticker.box(
+          color: NaviColors.swatchSun,
+          radius: 16,
+          depth: 3,
+        ),
+        child: Text(message, style: NaviText.body(14)),
       ),
     );
   }
@@ -834,26 +845,24 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     child: ColoredBox(
       // Same navy scrim as before (0x3D002B5B), expressed as a token instead
       // of a new hex literal: 0x3D / 0xFF is ~24% opacity.
-      color: AppColors.navy.withValues(alpha: 0x3D / 0xFF),
-      child: const Center(
-        child: Card(
-          child: Padding(
-            padding: EdgeInsets.all(AppSpacing.xl),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: AppColors.navy,
-                  ),
+      color: NaviColors.ink.withValues(alpha: 0x3D / 0xFF),
+      child: Center(
+        child: StickerCard(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: NaviColors.ink,
                 ),
-                SizedBox(width: AppSpacing.lg),
-                Text('Finding your walking route…'),
-              ],
-            ),
+              ),
+              const SizedBox(width: AppSpacing.lg),
+              Text('Finding your walking route…', style: NaviText.body(16)),
+            ],
           ),
         ),
       ),
@@ -864,54 +873,48 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     FlowConfiguringRoute state,
     NavigationFlowController flow,
   ) {
-    return Material(
-      color: AppColors.surface,
-      elevation: 8,
-      borderRadius: const BorderRadius.vertical(
-        top: Radius.circular(AppRadius.lg),
-      ),
+    return Container(
+      decoration: Sticker.box(color: NaviColors.paper, radius: 28, depth: 5),
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ListTile(
-              leading: const Icon(Icons.my_location, color: AppColors.navy),
-              title: Text(state.origin.label),
+              leading: const Icon(Icons.my_location, color: NaviColors.ink),
+              title: Text(
+                state.origin.label,
+                style: NaviText.body(16, weight: FontWeight.w800),
+              ),
               trailing: TextButton(
                 onPressed: () => flow.openSearch(pickingOrigin: true),
+                style: _inkTextButton,
                 child: const Text('Change'),
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.place_outlined, color: AppColors.navy),
-              title: Text(state.destination.name),
+              leading: const Icon(Icons.place_outlined, color: NaviColors.ink),
+              title: Text(
+                state.destination.name,
+                style: NaviText.body(16, weight: FontWeight.w800),
+              ),
               trailing: TextButton(
                 onPressed: flow.openSearch,
+                style: _inkTextButton,
                 child: const Text('Change'),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
             TravelModeSelector(selected: state.mode, onChanged: flow.setMode),
             const SizedBox(height: AppSpacing.lg),
-            SizedBox(
-              height: 48,
-              child: FilledButton(
-                onPressed: state.origin.coordinate == null
-                    ? null
-                    : flow.calculateRoute,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.navy,
-                  foregroundColor: Colors.white,
-                  shape: const StadiumBorder(),
-                ),
-                child: Text(
-                  state.origin.canStartGuidance
-                      ? 'Start route'
-                      : 'Preview route',
-                ),
-              ),
+            StickerButton(
+              label: state.origin.canStartGuidance
+                  ? 'Start route'
+                  : 'Preview route',
+              onPressed: state.origin.coordinate == null
+                  ? null
+                  : flow.calculateRoute,
             ),
           ],
         ),
@@ -919,37 +922,43 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     );
   }
 
+  static final _inkTextButton = TextButton.styleFrom(
+    foregroundColor: NaviColors.ink,
+    textStyle: NaviText.body(14, weight: FontWeight.w800),
+  );
+
   Widget _error(FlowError state, NavigationFlowController flow) => Positioned(
     left: AppSpacing.lg,
     right: AppSpacing.lg,
     bottom: AppSpacing.xl,
-    child: Material(
-      color: AppColors.surface,
-      elevation: 8,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(state.message),
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                TextButton.icon(
-                  onPressed: flow.openSearch,
-                  icon: const Icon(Icons.search),
-                  label: const Text('Choose another destination'),
+    child: StickerCard(
+      radius: 20,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(state.message, style: NaviText.body(15)),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              TextButton.icon(
+                onPressed: flow.openSearch,
+                style: _inkTextButton,
+                icon: const Icon(Icons.search),
+                label: const Text('Choose another destination'),
+              ),
+              if (state.retryable)
+                TextButton(
+                  onPressed: flow.retry,
+                  style: _inkTextButton,
+                  child: const Text('Retry'),
                 ),
-                if (state.retryable)
-                  TextButton(onPressed: flow.retry, child: const Text('Retry')),
-              ],
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     ),
   );
@@ -972,71 +981,70 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           left: AppSpacing.md,
           right: AppSpacing.md,
           bottom: padding.bottom + AppSpacing.md,
-          child: Material(
-            elevation: 8,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            color: AppColors.surface,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Row(
-                children: [
-                  const CircleAvatar(
-                    backgroundColor: AppColors.accentSoft,
-                    child: Icon(
-                      Icons.directions_walk,
-                      color: AppColors.amberInk,
-                    ),
+          child: StickerCard(
+            radius: 24,
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(
+              children: [
+                const CircleAvatar(
+                  backgroundColor: NaviColors.gold,
+                  child: Icon(
+                    Icons.directions_walk_rounded,
+                    color: NaviColors.ink,
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        state.destination.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: NaviText.display(18),
+                      ),
+                      if (state is FlowApproaching)
                         Text(
-                          state.destination.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.navy,
-                            fontWeight: FontWeight.w800,
-                          ),
+                          'Arriving soon',
+                          style: NaviText.body(14, color: NaviColors.sharkBlue),
                         ),
-                        if (state is FlowApproaching)
-                          const Text(
-                            'Arriving soon',
-                            style: TextStyle(
-                              color: AppColors.amberInk,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        Text(
-                          '${_remainingDurationLabel(state)} · ${_remainingLabel(state)}',
-                          style: const TextStyle(color: AppColors.muted),
+                      Text(
+                        '${_remainingDurationLabel(state)} · ${_remainingLabel(state)}',
+                        style: NaviText.body(
+                          13,
+                          weight: FontWeight.w800,
+                          color: NaviColors.muted,
                         ),
-                      ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (flow.canScanAr)
+                  IconButton(
+                    tooltip: 'Scan AR',
+                    onPressed: () => _scanAr(state.destination),
+                    icon: const Icon(
+                      Icons.view_in_ar_outlined,
+                      color: NaviColors.ink,
                     ),
                   ),
-                  if (flow.canScanAr)
-                    IconButton(
-                      tooltip: 'Scan AR',
-                      onPressed: () => _scanAr(state.destination),
-                      icon: const Icon(Icons.view_in_ar_outlined),
-                    ),
-                  TextButton(
-                    onPressed: flow.back,
-                    child: const Text('Overview'),
+                TextButton(
+                  onPressed: flow.back,
+                  style: _inkTextButton,
+                  child: const Text('Overview'),
+                ),
+                TextButton.icon(
+                  onPressed: () => _confirmEnd(flow),
+                  style: TextButton.styleFrom(
+                    foregroundColor: NaviColors.danger,
+                    textStyle: NaviText.body(14, weight: FontWeight.w800),
                   ),
-                  TextButton.icon(
-                    onPressed: () => _confirmEnd(flow),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.danger,
-                    ),
-                    icon: const Icon(Icons.stop_circle_outlined),
-                    label: const Text('End'),
-                  ),
-                ],
-              ),
+                  icon: const Icon(Icons.stop_circle_outlined),
+                  label: const Text('End'),
+                ),
+              ],
             ),
           ),
         ),
@@ -1068,43 +1076,39 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     left: 0,
     right: 0,
     bottom: 0,
-    child: Material(
-      color: AppColors.surface,
-      elevation: 10,
-      borderRadius: const BorderRadius.vertical(
-        top: Radius.circular(AppRadius.lg),
-      ),
+    child: Container(
+      decoration: Sticker.box(color: NaviColors.paper, radius: 28, depth: 5),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(24, 24, 24, padding.bottom + 24),
+        padding: EdgeInsets.fromLTRB(20, 20, 20, padding.bottom + 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Confirm your location',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20),
-            ),
-            const SizedBox(height: 12),
-            const Text(
+            Text('Confirm your location', style: NaviText.display(24)),
+            const SizedBox(height: 8),
+            Text(
               'We cannot confirm whether you are inside the building. Refresh your location or continue with walking directions.',
+              style: NaviText.body(15, weight: FontWeight.w700, height: 1.3),
             ),
             const SizedBox(height: 16),
             if (flow.canScanAr)
-              FilledButton(
+              StickerButton(
+                label: 'Scan AR',
                 onPressed: () => _scanAr(flow.destination!),
-                child: const Text('Scan AR'),
               ),
-            OutlinedButton(
+            StickerButton.secondary(
+              label: flow.checkingPresence ? 'Refreshing…' : 'Refresh location',
               onPressed: flow.checkingPresence ? null : flow.refreshPresence,
-              child: Text(
-                flow.checkingPresence ? 'Refreshing…' : 'Refresh location',
-              ),
             ),
-            FilledButton(
+            StickerButton(
+              label: 'Continue with directions',
               onPressed: flow.continueRoute,
-              child: const Text('Continue with directions'),
             ),
-            TextButton(onPressed: flow.back, child: const Text('Back')),
+            TextButton(
+              onPressed: flow.back,
+              style: _inkTextButton,
+              child: const Text('Back'),
+            ),
           ],
         ),
       ),
@@ -1141,9 +1145,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         left: AppSpacing.lg,
         right: AppSpacing.lg,
         bottom: padding.bottom + AppSpacing.lg,
-        child: FilledButton(
+        child: StickerButton(
+          label: 'Return to map',
           onPressed: flow.dismissArrival,
-          child: const Text('Return to map'),
         ),
       );
 
@@ -1172,37 +1176,24 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final step = route.steps.isEmpty
         ? null
         : route.steps[stepIndex.clamp(0, route.steps.length - 1)];
-    return Material(
-      elevation: 5,
-      borderRadius: BorderRadius.circular(16),
-      color: AppColors.navy,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            const Icon(Icons.navigation, color: AppColors.amber, size: 34),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                step?.instruction ?? 'Follow the highlighted route',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+    return StickerCard(
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: SharkTip(
+              text: step?.instruction ?? 'Follow the highlighted route',
+              sharkSize: 48,
             ),
-            Semantics(
-              label: 'Cancel navigation',
-              button: true,
-              child: IconButton(
-                tooltip: 'Cancel navigation',
-                onPressed: () => _confirmEnd(_flow),
-                icon: const Icon(Icons.close, color: Colors.white),
-              ),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 8),
+          StickerIconButton(
+            tooltip: 'Cancel navigation',
+            onPressed: () => _confirmEnd(_flow),
+            icon: Icons.close_rounded,
+          ),
+        ],
       ),
     );
   }

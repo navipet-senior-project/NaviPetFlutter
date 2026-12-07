@@ -14,6 +14,7 @@ import '../widgets/class_detail_sheet.dart';
 import '../widgets/pet_section_navigation.dart';
 import '../widgets/bottom_nav_bar.dart';
 import '../widgets/pet_outfit_layers.dart';
+import '../widgets/sticker.dart';
 
 class PetHomeScreen extends StatefulWidget {
   const PetHomeScreen({super.key});
@@ -108,7 +109,7 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
     );
 
     return Scaffold(
-      backgroundColor: const Color(0xFFDDF1EF),
+      backgroundColor: NaviColors.shallows,
       body: SafeArea(
         top: false,
         bottom: false,
@@ -228,7 +229,7 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
         children: [
           Row(children: [const Spacer(), wallet]),
           const SizedBox(height: 8),
-          _levelChip(level),
+          _levelChip(level, showBar: false),
         ],
       );
     }
@@ -241,7 +242,8 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
     );
   }
 
-  Widget _levelChip(PetLevel level) => Semantics(
+  // The XP bar is dropped in the compact HUD so large text still fits.
+  Widget _levelChip(PetLevel level, {bool showBar = true}) => Semantics(
     container: true,
     label:
         'Level ${level.level}, ${level.current} of ${PetLevel.perLevel} '
@@ -250,6 +252,7 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
     child: Container(
       key: const ValueKey('pet-level'),
       constraints: const BoxConstraints(minHeight: 56),
+      margin: const EdgeInsets.only(bottom: 3),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: _hudDecoration(),
       child: ExcludeSemantics(
@@ -263,33 +266,19 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
                     'NaviPet · Lv ${level.level}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.petInk,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 15,
-                    ),
+                    style: NaviText.display(16),
                   ),
                 ),
                 Text(
                   '${level.current} / ${PetLevel.perLevel}',
-                  style: const TextStyle(
-                    color: AppColors.muted,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: NaviText.display(12, weight: FontWeight.w600),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(5),
-              child: LinearProgressIndicator(
-                value: level.progress,
-                minHeight: 8,
-                color: AppColors.yellow,
-                backgroundColor: const Color(0xFFEAECF0),
-              ),
-            ),
+            if (showBar) ...[
+              const SizedBox(height: 4),
+              XpBar(value: level.progress, height: 14),
+            ],
           ],
         ),
       ),
@@ -304,40 +293,28 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
         : '$gems gems',
     child: Container(
       constraints: const BoxConstraints(minHeight: 56),
+      margin: const EdgeInsets.only(bottom: 3),
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: _hudDecoration(),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.diamond, size: 18, color: AppColors.blue),
-          const SizedBox(width: 4),
+          const GemIcon(),
+          const SizedBox(width: 5),
           if (loading)
             const SizedBox.square(
               dimension: 18,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           else
-            Text(
-              gems?.toString() ?? '—',
-              style: const TextStyle(
-                color: AppColors.petInk,
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+            Text(gems?.toString() ?? '—', style: NaviText.display(16)),
         ],
       ),
     ),
   );
 
-  BoxDecoration _hudDecoration() => BoxDecoration(
-    color: Colors.white,
-    border: Border.all(color: AppColors.petInk, width: 2),
-    borderRadius: BorderRadius.circular(18),
-    boxShadow: const [
-      BoxShadow(color: Color(0x2200244E), offset: Offset(0, 3)),
-    ],
-  );
+  BoxDecoration _hudDecoration() =>
+      Sticker.box(color: NaviColors.paper, radius: 20, depth: 3);
 
   Widget _mascot({required bool compact}) {
     final height = compact ? 150.0 : 184.0;
@@ -365,22 +342,19 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
   }
 
   Widget _messageBubble(String message) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
     decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: AppColors.petInk, width: 2),
-      borderRadius: const BorderRadius.only(
-        topLeft: Radius.circular(16),
-        topRight: Radius.circular(16),
-        bottomRight: Radius.circular(16),
-      ),
+      color: NaviColors.white,
+      border: Border.all(color: NaviColors.ink, width: Sticker.border),
+      borderRadius: BorderRadius.circular(18),
+      boxShadow: Sticker.shadow(3),
     ),
     child: Text(
       message,
       textAlign: TextAlign.center,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(color: AppColors.petInk, fontSize: 13),
+      style: NaviText.body(14, height: 1.25),
     ),
   );
 
@@ -388,34 +362,28 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
     width: 150,
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
     decoration: BoxDecoration(
-      color: const Color(0xFF25384B),
-      border: Border.all(color: const Color(0xFF17283A), width: 2),
-      borderRadius: BorderRadius.circular(10),
-      boxShadow: const [
-        BoxShadow(color: Color(0x3300244E), offset: Offset(0, 3)),
-      ],
+      color: NaviColors.ink,
+      border: Border.all(color: NaviColors.white, width: 2),
+      borderRadius: BorderRadius.circular(14),
+      boxShadow: Sticker.shadow(3),
     ),
     child: Column(
       children: [
         Text(
           _digitalTime(now),
           key: const ValueKey('pet-digital-clock'),
-          style: const TextStyle(
-            color: Color(0xFFFFE6A8),
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
+          style: NaviText.display(20, color: NaviColors.gold).copyWith(
             letterSpacing: 1.5,
-            fontFeatures: [FontFeature.tabularFigures()],
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
         Text(
           _timeOfDayLabel(now),
-          style: const TextStyle(
-            color: Colors.white70,
-            fontSize: 9,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1,
-          ),
+          style: NaviText.display(
+            10,
+            weight: FontWeight.w600,
+            color: NaviColors.white,
+          ).copyWith(letterSpacing: 1),
         ),
       ],
     ),
@@ -424,57 +392,37 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
   Widget _calendarShortcut(DateTime now) => Semantics(
     button: true,
     label: "Open today's daily tasks in the calendar",
-    child: Material(
-      color: const Color(0xFFFFF8E9),
-      elevation: 3,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        key: const ValueKey('pet-calendar-shortcut'),
-        borderRadius: BorderRadius.circular(10),
-        onTap: () => context.push('/checklist?focus=daily'),
-        child: Container(
-          width: 100,
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColors.petInk, width: 2),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Column(
-            children: [
-              Container(
-                height: 8,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFD66D5E),
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(7)),
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                '${_weekdayShort(now.weekday)}  ${now.day}',
-                style: const TextStyle(
-                  color: AppColors.petInk,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Icon(
-                Icons.check_circle_outline,
-                color: AppColors.blue,
-                size: 22,
-              ),
-              const Text(
+    child: GestureDetector(
+      key: const ValueKey('pet-calendar-shortcut'),
+      onTap: () => context.push('/checklist?focus=daily'),
+      child: Container(
+        width: 100,
+        margin: const EdgeInsets.only(bottom: 4),
+        clipBehavior: Clip.antiAlias,
+        decoration: Sticker.box(color: NaviColors.paper, radius: 16, depth: 4),
+        child: Column(
+          children: [
+            Container(height: 8, color: NaviColors.coral),
+            const SizedBox(height: 5),
+            Text(
+              '${_weekdayShort(now.weekday)}  ${now.day}',
+              style: NaviText.display(12),
+            ),
+            const SizedBox(height: 4),
+            const Icon(
+              Icons.check_circle_rounded,
+              color: NaviColors.kelp,
+              size: 24,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: Text(
                 "TODAY'S TASKS",
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: AppColors.petInk,
-                  fontSize: 8,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: .3,
-                ),
+                style: NaviText.display(9).copyWith(letterSpacing: .3),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     ),
@@ -511,7 +459,12 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
             const SizedBox(width: 12),
-            const Expanded(child: Text('Checking your schedule...')),
+            Expanded(
+              child: Text(
+                'Checking your schedule...',
+                style: NaviText.body(15),
+              ),
+            ),
           ],
         ),
       );
@@ -523,11 +476,12 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
           children: [
             Text(
               "Couldn't load your classes. $error",
-              style: const TextStyle(color: AppColors.danger),
+              style: NaviText.body(14, color: NaviColors.danger),
             ),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
+                style: TextButton.styleFrom(foregroundColor: NaviColors.ink),
                 onPressed: _refresh,
                 child: const Text('Retry'),
               ),
@@ -556,15 +510,12 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
       return _card(
         Row(
           children: [
-            const Icon(Icons.event_available_outlined, color: AppColors.petInk),
+            const Icon(Icons.event_available_rounded, color: NaviColors.ink),
             const SizedBox(width: 10),
-            const Expanded(
+            Expanded(
               child: Text(
                 'No upcoming classes this week.',
-                style: TextStyle(
-                  color: AppColors.petInk,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: NaviText.body(15),
               ),
             ),
           ],
@@ -585,13 +536,14 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: AppColors.accentSoft,
-                  borderRadius: BorderRadius.circular(12),
+                  color: NaviColors.swatchSun,
+                  border: Border.all(color: NaviColors.ink, width: 2.5),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 alignment: Alignment.center,
                 child: const Icon(
                   Icons.location_on_outlined,
-                  color: AppColors.petInk,
+                  color: NaviColors.ink,
                 ),
               ),
               const SizedBox(width: 12),
@@ -603,21 +555,13 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
                     children: [
                       Text(
                         '${upcomingDayLabel(next.start, now)} · ${course.startLabel}',
-                        style: const TextStyle(
-                          color: AppColors.muted,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: NaviText.body(12, color: NaviColors.muted),
                       ),
                       Text(
                         '${course.courseCode} · ${course.locationLabel}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.petInk,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14,
-                        ),
+                        style: NaviText.display(16, weight: FontWeight.w600),
                       ),
                     ],
                   ),
@@ -665,37 +609,22 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
           onTap: onTap,
           child: Container(
             key: const ValueKey('pet-today-card'),
+            margin: const EdgeInsets.only(bottom: 5),
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border.all(color: AppColors.cardBorder),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: AppShadows.soft,
-            ),
+            decoration: Sticker.box(color: NaviColors.paper, radius: 22),
             child: child,
           ),
         ),
       );
 
   Widget _petButton({required String label, required VoidCallback onPressed}) =>
-      SizedBox(
+      StickerButton(
+        label: label,
+        onPressed: onPressed,
         height: 48,
-        child: FilledButton(
-          onPressed: onPressed,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.yellow,
-            foregroundColor: AppColors.petInk,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: const BorderSide(color: AppColors.petInk, width: 2),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-          ),
-          child: Text(
-            label,
-            style: const TextStyle(fontWeight: FontWeight.w800),
-          ),
-        ),
+        fontSize: 17,
+        radius: 16,
+        expand: false,
       );
 }
 
