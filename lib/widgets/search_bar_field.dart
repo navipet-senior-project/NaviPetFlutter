@@ -24,11 +24,8 @@ class SearchBarField extends StatelessWidget {
     return Container(
       height: 52,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: AppColors.line),
-      ),
+      margin: const EdgeInsets.only(bottom: 3),
+      decoration: Sticker.box(color: NaviColors.white, radius: 26, depth: 3),
       child: Row(
         children: [
           Expanded(
@@ -36,18 +33,14 @@ class SearchBarField extends StatelessWidget {
                 ? Row(
                     children: [
                       const Icon(
-                        Icons.search,
-                        size: 20,
-                        color: AppColors.faint,
+                        Icons.search_rounded,
+                        size: 22,
+                        color: NaviColors.ink,
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Text(
                         placeholder,
-                        style: const TextStyle(
-                          color: AppColors.faint,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: NaviText.body(16, color: NaviColors.muted),
                       ),
                     ],
                   )
@@ -57,18 +50,14 @@ class SearchBarField extends StatelessWidget {
                     child: Row(
                       children: [
                         const Icon(
-                          Icons.search,
-                          size: 20,
-                          color: AppColors.faint,
+                          Icons.search_rounded,
+                          size: 22,
+                          color: NaviColors.ink,
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         Text(
                           placeholder,
-                          style: const TextStyle(
-                            color: AppColors.faint,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: NaviText.body(16, color: NaviColors.muted),
                         ),
                       ],
                     ),
