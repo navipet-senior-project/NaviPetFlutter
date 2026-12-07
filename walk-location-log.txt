@@ -1,0 +1,18 @@
+2026-12-06T22:59:56-08:00
+xcrun simctl location 75440CAA-A611-42B1-8D16-E5D53A90BDBD set 33.781194,-118.113981
+2026-12-06T23:00:18-08:00
+xcrun simctl location 75440CAA-A611-42B1-8D16-E5D53A90BDBD start --speed=4 - < /private/tmp/claude-501/-Users-kaydee-Developer-Navipet/43344e48-8928-408c-bd4f-59a72d7b2f41/scratchpad/evidence/walk-waypoints.txt
+2026-12-06T23:00:54-08:00
+xcrun simctl location 75440CAA-A611-42B1-8D16-E5D53A90BDBD clear
+2026-12-06T23:01:30-08:00
+xcrun simctl location 75440CAA-A611-42B1-8D16-E5D53A90BDBD set 33.781194,-118.113981
+2026-12-06T23:01:42-08:00
+xcrun simctl location 75440CAA-A611-42B1-8D16-E5D53A90BDBD start --speed=4 - < /private/tmp/claude-501/-Users-kaydee-Developer-Navipet/43344e48-8928-408c-bd4f-59a72d7b2f41/scratchpad/evidence/walk-waypoints.txt
+2026-12-06T23:02:36-08:00
+Midpoint screenshot
+2026-12-06T23:03:29-08:00
+Near-arrival screenshot
+2026-12-06T23:04:23-08:00
+Arrival check and recording stop
+2026-12-06T23:04:28-08:00
+xcrun simctl location 75440CAA-A611-42B1-8D16-E5D53A90BDBD clear
