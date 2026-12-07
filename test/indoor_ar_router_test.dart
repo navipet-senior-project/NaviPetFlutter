@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart' show MatrixUtils, RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:navipet/theme/app_theme.dart';
 import 'package:navipet/data/app_state.dart';
 import 'package:navipet/data/campus_place.dart';
 import 'package:navipet/data/indoor_ar_contract.dart';
@@ -312,7 +313,7 @@ void main() {
         );
     expect(
       (westMarker.positionalArguments[1] as Paint).color.toARGB32(),
-      0xFF5D6B82,
+      NaviColors.muted.toARGB32(),
     );
   });
 

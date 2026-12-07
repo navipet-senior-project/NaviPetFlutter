@@ -143,7 +143,7 @@ class _ChangeEmailScreenState extends State<ChangeEmailScreen> {
                               ? TextInputAction.next
                               : TextInputAction.done,
                           decoration: authInputDecoration(
-                            hint: 'new@example.com',
+                            hint: 'you@example.com',
                           ),
                           onSubmitted: (_) {
                             if (!_needsPassword) _submit();

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:navipet/data/app_state.dart';
 import 'package:navipet/data/registration_gateway.dart';
 import 'package:navipet/screens/register_screen.dart';
+import 'package:navipet/theme/app_theme.dart';
 
 class _FakeRegistrationGateway implements RegistrationGateway {
   // ignore: unused_element_parameter
@@ -191,7 +192,7 @@ void main() {
       },
     );
 
-    testWidgets('styles fields with the A-04 tokens', (tester) async {
+    testWidgets('styles fields with the Sticker Arcade tokens', (tester) async {
       final appState = AppState(
         registrationGateway: _FakeRegistrationGateway(),
       );
@@ -201,7 +202,7 @@ void main() {
       final idle = tester
           .widget<TextField>(find.byType(TextField).at(0))
           .decoration!;
-      expect(idle.fillColor, const Color(0xFFF3F3F4));
+      expect(idle.fillColor, NaviColors.white);
 
       await tester.enterText(find.byType(TextField).at(2), 'not-an-email');
       await tester.pump();
@@ -209,14 +210,14 @@ void main() {
       final errored = tester
           .widget<TextField>(find.byType(TextField).at(2))
           .decoration!;
-      expect(errored.fillColor, const Color(0x33FFDAD6));
+      expect(errored.fillColor, NaviColors.white);
       expect(
         (errored.enabledBorder! as OutlineInputBorder).borderSide.color,
-        const Color(0xFFBA1A1A),
+        NaviColors.danger,
       );
     });
 
-    testWidgets('labels the role field "Role" and uses a 52 px button', (
+    testWidgets('labels the role field "Role" and uses a 56 px sticker button', (
       tester,
     ) async {
       final appState = AppState(
@@ -231,7 +232,8 @@ void main() {
         tester
             .getSize(find.widgetWithText(ElevatedButton, 'Create account'))
             .height,
-        52,
+        // 50 px button inside the 3 px sticker border = 56 px on screen.
+        50,
       );
     });
 
@@ -319,11 +321,11 @@ void main() {
           const ValueKey('password-requirement-unmet-One uppercase letter'),
         ),
       );
-      expect(unmetUppercase().color, isNot(const Color(0xFFBA1A1A)));
+      expect(unmetUppercase().color, isNot(NaviColors.danger));
 
       await _tapCreateAccount(tester);
 
-      expect(unmetUppercase().color, const Color(0xFFBA1A1A));
+      expect(unmetUppercase().color, NaviColors.danger);
       expect(gateway.callCount, 0);
     });
 

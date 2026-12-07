@@ -120,6 +120,7 @@ class MapboxNaviMapController implements NaviMapController {
   final PointAnnotationManager _arrowMarkers;
   final BuildingHighlight _highlight;
   Uint8List? _sharkImage;
+  bool _sharkLoadTried = false;
 
   Future<void> restoreStyle() => _highlight.restore();
   bool _guidanceActive = false;
@@ -275,9 +276,15 @@ class MapboxNaviMapController implements NaviMapController {
       );
     }
     await _showDestination(destination);
-    _sharkImage ??= await rootBundle
-        .load(sharkMarkerAsset)
-        .then((data) => data.buffer.asUint8List(), onError: (_) => null);
+    if (!_sharkLoadTried) {
+      _sharkLoadTried = true;
+      try {
+        final data = await rootBundle.load(sharkMarkerAsset);
+        _sharkImage = data.buffer.asUint8List();
+      } on Object {
+        // No art (or no asset bundle): keep the heading arrow.
+      }
+    }
     await _arrowMarkers.create(
       userArrowOptions(position, bearing: bearing, sharkImage: _sharkImage),
     );

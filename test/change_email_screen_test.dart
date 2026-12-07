@@ -86,6 +86,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(_field), 'not-an-email');
+    await tester.ensureVisible(find.byKey(_submit));
     await tester.tap(find.byKey(_submit));
     await tester.pumpAndSettle();
 
@@ -102,6 +103,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(_field), ' Jane@Student.CSULB.edu ');
+    await tester.ensureVisible(find.byKey(_submit));
     await tester.tap(find.byKey(_submit));
     await tester.pumpAndSettle();
 
@@ -119,6 +121,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(_field), 'New@Example.com');
+    await tester.ensureVisible(find.byKey(_submit));
     await tester.tap(find.byKey(_submit));
     await tester.pumpAndSettle();
 
@@ -138,6 +141,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(_field), 'new@example.com');
+    await tester.ensureVisible(find.byKey(_submit));
     await tester.tap(find.byKey(_submit));
     await tester.pumpAndSettle();
 
@@ -148,12 +152,14 @@ void main() {
     );
     expect(find.text('Confirm password and send code'), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(_submit));
     await tester.tap(find.byKey(_submit));
     await tester.pumpAndSettle();
     expect(find.text('Enter your password.'), findsOneWidget);
     expect(harness.gateway.signIns, isEmpty);
 
     await tester.enterText(find.byKey(_passwordField), 'Password1!');
+    await tester.ensureVisible(find.byKey(_submit));
     await tester.ensureVisible(find.byKey(_submit));
     await tester.tap(find.byKey(_submit));
     await tester.pumpAndSettle();
@@ -190,6 +196,7 @@ void main() {
     expect(find.byKey(_passwordField), findsOneWidget);
 
     await tester.enterText(find.byKey(_passwordField), 'wrong');
+    await tester.ensureVisible(find.byKey(_submit));
     await tester.tap(find.byKey(_submit));
     await tester.pumpAndSettle();
 
@@ -214,6 +221,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(_field), 'new@example.com');
+    await tester.ensureVisible(find.byKey(_submit));
     await tester.tap(find.byKey(_submit));
     await tester.pumpAndSettle();
 

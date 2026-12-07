@@ -561,7 +561,7 @@ class _IndoorBuildingMapScreenState extends State<IndoorBuildingMapScreen> {
           );
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
+      padding: const EdgeInsets.fromLTRB(18, 6, 18, 10),
       decoration: BoxDecoration(
         color: NaviColors.paper,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
@@ -586,10 +586,16 @@ class _IndoorBuildingMapScreenState extends State<IndoorBuildingMapScreen> {
             ),
             const SizedBox(height: 12),
             if (room == null) ...[
-              Text('Pick a room', style: NaviText.display(20)),
-              const SizedBox(height: 8),
-              const SharkTip(
-                text: 'Tap a door on the map or pick a room from the list.',
+              Text('Pick a room', style: NaviText.display(18)),
+              const SizedBox(height: 4),
+              Text(
+                'Tap a door on the map or pick a room from the list.',
+                style: NaviText.body(
+                  13,
+                  weight: FontWeight.w600,
+                  color: NaviColors.muted,
+                  height: 1.5,
+                ),
               ),
               const SizedBox(height: 8),
             ] else ...[
@@ -600,10 +606,7 @@ class _IndoorBuildingMapScreenState extends State<IndoorBuildingMapScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Room $room',
-                          style: NaviText.display(24),
-                        ),
+                        Text('Room $room', style: NaviText.display(24)),
                         const SizedBox(height: 3),
                         Text(
                           'VEC $room · Floor $_floor',
@@ -638,7 +641,6 @@ class _IndoorBuildingMapScreenState extends State<IndoorBuildingMapScreen> {
               const SizedBox(height: 12),
               // FilledButton (not StickerButton): tests read its onPressed.
               Container(
-                margin: const EdgeInsets.only(bottom: 4),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(22),
                   boxShadow: canVerify && !_resolvingRoom
@@ -651,7 +653,7 @@ class _IndoorBuildingMapScreenState extends State<IndoorBuildingMapScreen> {
                     foregroundColor: NaviColors.ink,
                     disabledBackgroundColor: NaviColors.white,
                     disabledForegroundColor: NaviColors.muted,
-                    minimumSize: const Size.fromHeight(56),
+                    minimumSize: const Size.fromHeight(52),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(22),
                       side: const BorderSide(
@@ -1272,28 +1274,31 @@ class _RoomChip extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 44),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: Sticker.box(color: background, radius: 14, depth: 3),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: pinned ? _doorFill : null,
-                  border: Border.all(color: _doorStroke, width: 1.5),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: Sticker.box(color: background, radius: 14, depth: 3),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: pinned ? _doorFill : null,
+                    border: Border.all(color: _doorStroke, width: 1.5),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text(room, style: NaviText.display(15, color: foreground)),
-            ],
+                const SizedBox(width: 8),
+                Text(room, style: NaviText.display(15, color: foreground)),
+              ],
+            ),
           ),
         ),
       ),
@@ -1313,11 +1318,8 @@ class _MapButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => StickerIconButton(
-    icon: icon,
-    tooltip: tooltip,
-    onPressed: onPressed,
-  );
+  Widget build(BuildContext context) =>
+      StickerIconButton(icon: icon, tooltip: tooltip, onPressed: onPressed);
 }
 
 class _Pill extends StatelessWidget {
@@ -1356,10 +1358,7 @@ class _SectionTitle extends StatelessWidget {
     spacing: 8,
     runSpacing: 4,
     children: [
-      Text(
-        title,
-        style: NaviText.display(16),
-      ),
+      Text(title, style: NaviText.display(16)),
       Text(
         caption,
         style: NaviText.body(12, weight: FontWeight.w600, color: _slate),

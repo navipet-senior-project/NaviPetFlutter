@@ -297,8 +297,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     onPressed: appState.isBusy ? null : _goToVerification,
                     child: const Text('Already have a verification code?'),
                   ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         'Already have an account? ',
