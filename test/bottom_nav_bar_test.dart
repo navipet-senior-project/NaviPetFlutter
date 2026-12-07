@@ -27,7 +27,7 @@ void main() {
     expect(find.text('Locations'), findsOneWidget);
   });
 
-  testWidgets('each active tab gets the same navy ring', (tester) async {
+  testWidgets('each active tab gets the same ink-outlined gold pill', (tester) async {
     for (final (tab, label) in [
       (NaviTab.menu, 'Calendar'),
       (NaviTab.pets, 'Pet'),
@@ -35,7 +35,7 @@ void main() {
     ]) {
       await _pump(tester, tab);
       final border = _ring(tester, label).border! as Border;
-      expect(border.top.color, AppColors.navy, reason: label);
+      expect(border.top.color, NaviColors.ink, reason: label);
       expect(
         tester.getSemantics(find.byKey(ValueKey('nav-$label'))),
         isSemantics(isSelected: true, isButton: true, label: label),
@@ -49,7 +49,7 @@ void main() {
     expect(_ring(tester, 'Locations').border, isNull);
   });
 
-  testWidgets('only the active tab glows', (tester) async {
+  testWidgets('only the active tab has a sticker shadow', (tester) async {
     await _pump(tester, NaviTab.pets);
     expect(_ring(tester, 'Pet').boxShadow, isNotEmpty);
     expect(_ring(tester, 'Calendar').boxShadow, isNull);

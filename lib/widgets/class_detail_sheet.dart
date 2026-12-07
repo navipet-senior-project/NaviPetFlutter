@@ -5,6 +5,7 @@ import '../data/app_state.dart';
 import '../data/course_class.dart';
 import '../theme/app_theme.dart';
 import 'class_editor_sheet.dart';
+import 'sticker.dart';
 
 /// Opens the details for [course]; Edit class swaps to the editor.
 void showClassDetailSheet(BuildContext context, CourseClass course) {
@@ -12,7 +13,11 @@ void showClassDetailSheet(BuildContext context, CourseClass course) {
     context: context,
     showDragHandle: true,
     useSafeArea: true,
-    backgroundColor: AppColors.surface,
+    backgroundColor: NaviColors.paper,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      side: BorderSide(color: NaviColors.ink, width: Sticker.border),
+    ),
     builder: (sheetContext) => ClassDetailSheet(
       course: course,
       completions: context.read<AppState>().completionCountFor(course.id),
@@ -66,17 +71,14 @@ class ClassDetailSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              course.courseCode,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: AppColors.petInk,
-              ),
-            ),
+            Text(course.courseCode, style: NaviText.display(24)),
             Text(
               course.courseName,
-              style: const TextStyle(fontSize: 15, color: AppColors.labelInk),
+              style: NaviText.body(
+                15,
+                weight: FontWeight.w600,
+                color: NaviColors.muted,
+              ),
             ),
             const SizedBox(height: AppSpacing.lg),
             _row(Icons.schedule, '$days · ${course.timeRangeLabel}'),
@@ -89,32 +91,16 @@ class ClassDetailSheet extends StatelessWidget {
             _row(Icons.workspace_premium_outlined, progressLabel(completions)),
             Padding(
               padding: const EdgeInsets.only(left: 32, top: 2),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(
-                  value: completions.clamp(0, goal) / goal,
-                  minHeight: 8,
-                  color: AppColors.yellow,
-                  backgroundColor: AppColors.cardBorder,
-                ),
+              child: XpBar(
+                value: completions.clamp(0, goal) / goal,
+                height: 16,
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: onEdit,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.yellow,
-                  foregroundColor: AppColors.petInk,
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                icon: const Icon(Icons.edit_outlined),
-                label: const Text(
-                  'Edit class',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
+            StickerButton(
+              label: 'Edit class',
+              icon: Icons.edit_outlined,
+              onPressed: onEdit,
             ),
           ],
         ),
@@ -126,14 +112,9 @@ class ClassDetailSheet extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: AppSpacing.md),
     child: Row(
       children: [
-        Icon(icon, size: 20, color: AppColors.petInk),
+        Icon(icon, size: 22, color: NaviColors.ink),
         const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(fontSize: 15, color: AppColors.petInk),
-          ),
-        ),
+        Expanded(child: Text(text, style: NaviText.body(15))),
       ],
     ),
   );
