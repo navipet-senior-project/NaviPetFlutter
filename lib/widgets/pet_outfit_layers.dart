@@ -3,35 +3,16 @@ import 'package:flutter/material.dart';
 import '../data/pet_item_catalog.dart';
 import '../data/pet_pack_service.dart';
 
-const legacyWardrobeItems = [
-  PetItem(
-    'grad_cap',
-    'Graduation Cap',
-    PetItemCategory.hats,
-    'assets/images/pet_items/navipet-4.png',
-  ),
-  PetItem(
-    'csulb_tee',
-    'CSULB Tee',
-    PetItemCategory.clothes,
-    'assets/images/pet_items/navipet-3.png',
-  ),
-];
+import 'pet_item_image.dart';
 
-Iterable<Widget> petOutfitLayers(Iterable<String> equipped) sync* {
+Iterable<Widget> petOutfitLayers(Iterable<PetItem> equipped) sync* {
   for (final category in [
     PetItemCategory.clothes,
     PetItemCategory.hats,
     PetItemCategory.accessories,
   ]) {
-    for (final item in [...petItemCatalog, ...legacyWardrobeItems]) {
-      if (item.category == category && equipped.contains(item.id)) {
-        yield Image.asset(
-          item.asset,
-          fit: BoxFit.contain,
-          excludeFromSemantics: true,
-        );
-      }
+    for (final item in equipped) {
+      if (item.category == category) yield PetItemImage(item: item);
     }
   }
 }
@@ -39,14 +20,14 @@ Iterable<Widget> petOutfitLayers(Iterable<String> equipped) sync* {
 class PetHomeOutfit extends StatefulWidget {
   const PetHomeOutfit({super.key, this.loadOutfit});
 
-  final Future<Iterable<String>> Function()? loadOutfit;
+  final Future<Iterable<PetItem>> Function()? loadOutfit;
 
   @override
   State<PetHomeOutfit> createState() => _PetHomeOutfitState();
 }
 
 class _PetHomeOutfitState extends State<PetHomeOutfit> {
-  Future<Iterable<String>>? _outfit;
+  late Future<Iterable<PetItem>> _outfit;
 
   @override
   void initState() {
@@ -55,11 +36,16 @@ class _PetHomeOutfitState extends State<PetHomeOutfit> {
     HttpPetPackService.wardrobeChanges.addListener(_refresh);
   }
 
-  Future<Iterable<String>>? _loadOutfit() {
+  Future<Iterable<PetItem>> _loadOutfit() async {
     final loadOutfit = widget.loadOutfit;
     if (loadOutfit != null) return loadOutfit();
     final service = HttpPetPackService.current();
-    return service?.loadEquipped().then((equipped) => equipped.values);
+    if (service == null) return const [];
+    final (equipped, catalog) = await (
+      service.loadEquipped(),
+      service.loadCatalog(),
+    ).wait;
+    return catalog.equippedItems(equipped.values);
   }
 
   void _refresh() {
@@ -76,7 +62,7 @@ class _PetHomeOutfitState extends State<PetHomeOutfit> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<Iterable<String>>(
+  Widget build(BuildContext context) => FutureBuilder<Iterable<PetItem>>(
     future: _outfit,
     builder: (context, snapshot) => Stack(
       fit: StackFit.expand,

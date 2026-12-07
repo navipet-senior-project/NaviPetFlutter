@@ -11,6 +11,16 @@ import 'package:navipet/data/pet_pack_service.dart';
 import 'package:navipet/screens/pet_customization_screen.dart';
 import 'package:navipet/screens/pet_pack_screen.dart';
 import 'package:navipet/screens/pet_pack_reveal.dart';
+import 'package:navipet/widgets/pet_item_image.dart';
+
+const _remoteHat = PetItem(
+  'straw_hat',
+  'Straw Hat',
+  PetItemCategory.hats,
+  null,
+  rarity: PetRarity.epic,
+  imageUrl: 'https://art.example/straw_hat.png',
+);
 
 class _Token implements AuthTokenProvider {
   @override
@@ -18,7 +28,10 @@ class _Token implements AuthTokenProvider {
 }
 
 class _Collection {
-  final item = petItemCatalog.firstWhere((item) => item.id == 'graduation_cap');
+  PetItem item = petItemCatalog.firstWhere(
+    (item) => item.id == 'graduation_cap',
+  );
+  List<PetItem>? catalogItems;
   int balance = 400;
   int unopened = 0;
   final owned = <String>{'grad_cap'};
@@ -38,6 +51,26 @@ class _Collection {
           'equipped': [
             for (final entry in equipped.entries)
               {'category': entry.key, 'outfit_id': entry.value},
+          ],
+        });
+      case 'GET /pet/packs/catalog':
+        expect(request.url.host, 'backend.example');
+        final items = catalogItems;
+        if (items == null) return http.Response('Not found', 404);
+        return _json({
+          'tiers': [
+            {'rarity': 'epic', 'weight': 2, 'chance': 1, 'duplicateRefund': 13},
+          ],
+          'items': [
+            for (final item in items)
+              {
+                'itemId': item.id,
+                'name': item.name,
+                'category': item.category.name,
+                'rarity': item.rarity.name,
+                'imageUrl':
+                    item.imageUrl ?? 'https://art.example/${item.id}.png',
+              },
           ],
         });
       case 'POST /pet/packs/buy':
@@ -87,7 +120,139 @@ class _Collection {
   http.Response _json(Object data) => http.Response(jsonEncode(data), 200);
 }
 
+HttpPetPackService _serviceFor(_Collection collection) {
+  final client = MockClient((request) async => collection.respond(request));
+  addTearDown(client.close);
+  return HttpPetPackService(
+    baseUrl: 'https://backend.example',
+    supabaseUrl: 'https://database.example',
+    supabasePublishableKey: 'test-key',
+    auth: _Token(),
+    client: client,
+  );
+}
+
 void main() {
+  test(
+    'Catalog metadata keeps bundled art and the roll decides rarity',
+    () async {
+      final collection = _Collection()..unopened = 1;
+      collection.catalogItems = [
+        PetItem(
+          collection.item.id,
+          'Commencement Cap',
+          PetItemCategory.hats,
+          null,
+          rarity: PetRarity.epic,
+        ),
+      ];
+      final service = _serviceFor(collection);
+
+      final state = await service.load();
+      expect(state.catalog.items.single.rarity, PetRarity.epic);
+      expect(state.catalog.tiers.single.weight, 2);
+
+      final reward = (await service.open(1)).rewards.single.item;
+      expect(reward.name, 'Commencement Cap');
+      expect(reward.asset, collection.item.asset);
+      expect(reward.rarity, PetRarity.uncommon);
+    },
+  );
+
+  test('An unknown roll survives a catalog 404', () async {
+    final service = _serviceFor(
+      _Collection()
+        ..item = _remoteHat
+        ..unopened = 1,
+    );
+
+    final state = await service.load();
+    expect(state.catalog.items, petItemCatalog);
+
+    final reward = (await service.open(1)).rewards.single.item;
+    expect(reward.id, _remoteHat.id);
+    expect(reward.rarity, PetRarity.epic);
+    expect(petItemImageProvider(reward), isNull);
+  });
+
+  testWidgets('Server-only hat appears in the index, reveal and wardrobe', (
+    tester,
+  ) async {
+    final collection = _Collection()
+      ..unopened = 1
+      ..item = _remoteHat
+      ..catalogItems = [_remoteHat];
+    final service = _serviceFor(collection);
+    final router = GoRouter(
+      initialLocation: '/pet/pack',
+      routes: [
+        GoRoute(
+          path: '/pet/pack',
+          builder: (_, _) => PetPackScreen(service: service),
+        ),
+        GoRoute(
+          path: '/pet/customize',
+          builder: (_, _) =>
+              PetCustomizationScreen(wardrobe: true, service: service),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.binding.setSurfaceSize(const Size(440, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Pack Index'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('EPIC · 100.00% · 13 gems back for duplicates'),
+      findsOneWidget,
+    );
+    expect(find.text(_remoteHat.name), findsOneWidget);
+    expect(find.textContaining('COMMON ·'), findsNothing);
+    await tester.tapAt(const Offset(10, 100));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open a pack'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Tear open'));
+    await tester.pumpAndSettle();
+    expect(find.text(_remoteHat.name), findsOneWidget);
+    expect(
+      tester
+          .widget<Image>(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is Image &&
+                  widget.image == NetworkImage(_remoteHat.imageUrl!),
+            ),
+          )
+          .image,
+      NetworkImage(_remoteHat.imageUrl!),
+    );
+    expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Customize'));
+    await tester.pumpAndSettle();
+    expect(find.text(_remoteHat.name), findsOneWidget);
+    expect(find.text('Graduation Cap'), findsOneWidget);
+    final hatCard = find
+        .ancestor(
+          of: find.text(_remoteHat.name),
+          matching: find.byWidgetPredicate((widget) => widget is Row),
+        )
+        .first;
+    await tester.tap(find.descendant(of: hatCard, matching: find.text('Wear')));
+    await tester.pumpAndSettle();
+    expect(find.text('Wearing'), findsOneWidget);
+    expect(collection.equipped['hats'], _remoteHat.id);
+  });
+
   testWidgets('Reduced motion goes straight to the duplicate refund', (
     tester,
   ) async {

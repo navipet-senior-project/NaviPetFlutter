@@ -12,6 +12,7 @@ import '../data/pet_pack_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/bottom_nav_bar.dart';
 import '../widgets/pet_gem_store.dart';
+import '../widgets/pet_item_image.dart';
 import '../widgets/pet_outfit_layers.dart';
 import '../widgets/pet_section_navigation.dart';
 import '../widgets/sticker.dart';
@@ -128,9 +129,20 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
         opening.unopened,
         {...state.owned, for (final reward in opening.rewards) reward.item.id},
         state.equipped,
+        catalog: opening.catalog ?? state.catalog,
         packPrices: state.packPrices,
       ),
     );
+    final images = {
+      for (final reward in opening.rewards)
+        if (petItemImageProvider(reward.item) case final NetworkImage image)
+          image,
+    };
+    await Future.wait([
+      for (final image in images)
+        precacheImage(image, context, onError: (_, _) {}),
+    ]).timeout(const Duration(seconds: 2), onTimeout: () => []);
+    if (!mounted) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         fullscreenDialog: true,
@@ -139,7 +151,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
     );
   });
 
-  void _showIndex() => showModalBottomSheet<void>(
+  void _showIndex(PetPackCatalog catalog) => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: NaviColors.paper,
@@ -159,18 +171,18 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
               'Each pack gives one random item. Chances are per pack.',
               style: NaviText.body(14, weight: FontWeight.w600),
             ),
-            for (final rarity in PetRarity.values) ...[
+            for (final tier in catalog.tiers) ...[
               const SizedBox(height: 18),
               Align(
                 alignment: Alignment.centerLeft,
                 child: _RarityChip(
-                  rarity,
+                  tier.rarity,
                   label:
-                      '${rarity.name.toUpperCase()} · ${(rarity.chance * 100).toStringAsFixed(2)}% · ${rarity.duplicateRefund} gems back for duplicates',
+                      '${tier.rarity.name.toUpperCase()} · ${(tier.chance * 100).toStringAsFixed(2)}% · ${tier.duplicateRefund} gems back for duplicates',
                 ),
               ),
-              for (final item in petItemCatalog.where(
-                (item) => item.rarity == rarity,
+              for (final item in catalog.items.where(
+                (item) => item.rarity == tier.rarity,
               ))
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -187,14 +199,14 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
     ),
   );
 
-  Widget _packWithIndex() => Row(
+  Widget _packWithIndex(PetPackCatalog catalog) => Row(
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
       const SizedBox(width: 48),
       const FinStylePack(),
       StickerIconButton(
         tooltip: 'Pack Index',
-        onPressed: _showIndex,
+        onPressed: () => _showIndex(catalog),
         icon: Icons.menu_book_rounded,
       ),
     ],
@@ -217,6 +229,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
               state.unopened,
               state.owned,
               equipped,
+              catalog: state.catalog,
               packPrices: state.packPrices,
             ),
           );
@@ -319,7 +332,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
   }
 
   List<Widget> _store(PetPackState state, int balance) => [
-    _packWithIndex(),
+    _packWithIndex(state.catalog),
     const SizedBox(height: 20),
     Text('Fin Style Pack', style: NaviText.display(28)),
     Text(
@@ -383,7 +396,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
   }
 
   List<Widget> _packs(PetPackState state) => [
-    _packWithIndex(),
+    _packWithIndex(state.catalog),
     const SizedBox(height: 20),
     Text(
       '${state.unopened} unopened',
@@ -457,7 +470,9 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
                       'assets/images/navipet-open.png',
                       excludeFromSemantics: true,
                     ),
-                    ...petOutfitLayers(state.equipped.values),
+                    ...petOutfitLayers(
+                      state.catalog.equippedItems(state.equipped.values),
+                    ),
                   ],
                 ),
               ),
@@ -561,7 +576,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
         state.owned.contains('grad_cap') &&
         (!state.owned.contains('graduation_cap') ||
             state.equipped[PetItemCategory.hats] == 'grad_cap');
-    for (final item in petItemCatalog) {
+    for (final item in state.catalog.items) {
       if (item.id != 'graduation_cap' || !legacyCap) yield item;
     }
     for (final item in legacyWardrobeItems) {
