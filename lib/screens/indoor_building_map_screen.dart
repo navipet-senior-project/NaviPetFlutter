@@ -12,12 +12,13 @@ import '../data/indoor_building_catalog.dart';
 import '../data/indoor_floor_coverage.dart';
 import '../data/navigation_flow_controller.dart';
 import '../theme/app_theme.dart';
+import '../widgets/sticker.dart';
 
 const _viewportRadius = Radius.circular(18);
 const _minMapScale = .2;
 const _maxMapScale = 4.0;
-const _ink = Color(0xFF00244E);
-const _slate = Color(0xFF5D6B82);
+const _ink = NaviColors.ink;
+const _slate = NaviColors.muted;
 const _doorFill = Color(0xFFF2E7B9);
 const _doorStroke = Color(0xFF6B4B00);
 const _entranceColor = Color(0xFF5B9CB0);
@@ -25,6 +26,7 @@ const _stairsColor = Color(0xFFBD6C76);
 const _elevatorColor = Color(0xFF55958C);
 const _restroomColor = Color(0xFF8D83AA);
 const _verifiedGreen = Color(0xFF0B6B3A);
+const _verifiedBg = Color(0xFFD9F2E6);
 
 /// VEC room picker: corridor plans traced from the MultiSet scans as the Unity
 /// building scene places them, with door pins from the Unity export.
@@ -242,7 +244,7 @@ class _IndoorBuildingMapScreenState extends State<IndoorBuildingMapScreen> {
       if (!didPop && _expanded) _setExpanded(false);
     },
     child: Scaffold(
-      backgroundColor: const Color(0xFFF9F9F9),
+      backgroundColor: NaviColors.shallows,
       appBar: _expanded ? null : _header(),
       body: SafeArea(
         child: FutureBuilder<_VecIndoorMap>(
@@ -277,13 +279,17 @@ class _IndoorBuildingMapScreenState extends State<IndoorBuildingMapScreen> {
     ),
   );
 
+  static final _titleStyle = NaviText.display(21);
+  static final _subtitleStyle = NaviText.body(
+    13,
+    weight: FontWeight.w600,
+    color: NaviColors.muted,
+  );
+
   PreferredSizeWidget _header() {
-    const titleLines = [
-      ('Choose a room', TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
-      (
-        '${IndoorBuildingCatalog.vecDisplayName} · VEC',
-        TextStyle(fontSize: 13, color: Color(0xFFC9D6E8)),
-      ),
+    final titleLines = [
+      ('Choose a room', _titleStyle),
+      ('${IndoorBuildingCatalog.vecDisplayName} · VEC', _subtitleStyle),
     ];
     const leadingWidth = 56.0;
     const actionWidth = 48.0;
@@ -310,8 +316,18 @@ class _IndoorBuildingMapScreenState extends State<IndoorBuildingMapScreen> {
       painter.dispose();
     }
     return AppBar(
-      backgroundColor: AppColors.navy,
-      foregroundColor: Colors.white,
+      backgroundColor: NaviColors.shallows,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: NaviColors.ink,
+      leading: Navigator.canPop(context)
+          ? Center(
+              child: StickerIconButton(
+                icon: Icons.arrow_back_rounded,
+                tooltip: 'Back',
+                onPressed: () => Navigator.maybePop(context),
+              ),
+            )
+          : null,
       leadingWidth: leadingWidth,
       toolbarHeight: math.max(kToolbarHeight, titleHeight + 8),
       titleSpacing: 0,
@@ -336,7 +352,7 @@ class _IndoorBuildingMapScreenState extends State<IndoorBuildingMapScreen> {
             child: IconButton(
               tooltip: 'VEC positioning survey',
               onPressed: () => context.push('/dev/vec-positioning'),
-              icon: const Icon(Icons.wifi_tethering),
+              icon: const Icon(Icons.wifi_tethering, color: NaviColors.ink),
             ),
           ),
       ],
@@ -378,8 +394,8 @@ class _IndoorBuildingMapScreenState extends State<IndoorBuildingMapScreen> {
           alignment: Alignment.centerLeft,
           child: _Pill(
             label: ar ? 'AR ready' : 'AR not covered',
-            background: ar ? const Color(0xFFE3F4EC) : const Color(0xFFEEF1F5),
-            foreground: ar ? _verifiedGreen : AppColors.labelInk,
+            background: ar ? _verifiedBg : NaviColors.white,
+            foreground: ar ? _verifiedGreen : NaviColors.muted,
           ),
         ),
         const SizedBox(height: 14),
@@ -475,18 +491,7 @@ class _IndoorBuildingMapScreenState extends State<IndoorBuildingMapScreen> {
           : const EdgeInsets.all(8),
       decoration: _expanded
           ? const BoxDecoration(color: Colors.white)
-          : BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x14101828),
-                  blurRadius: 30,
-                  offset: Offset(0, 10),
-                ),
-              ],
-            ),
+          : Sticker.box(color: Colors.white, radius: 24, depth: 4),
       child: LayoutBuilder(
         builder: (context, constraints) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -557,16 +562,10 @@ class _IndoorBuildingMapScreenState extends State<IndoorBuildingMapScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x24101828),
-            blurRadius: 32,
-            offset: Offset(0, -12),
-          ),
-        ],
+      decoration: BoxDecoration(
+        color: NaviColors.paper,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        border: Border.all(color: NaviColors.ink, width: Sticker.border),
       ),
       // Large text on a short phone must scroll, not overflow.
       constraints: BoxConstraints(maxHeight: maxHeight),
@@ -580,29 +579,17 @@ class _IndoorBuildingMapScreenState extends State<IndoorBuildingMapScreen> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFD0D5DD),
+                  color: NaviColors.ink,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
             const SizedBox(height: 12),
             if (room == null) ...[
-              const Text(
-                'Pick a room',
-                style: TextStyle(
-                  color: _ink,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Tap a door on the map or pick a room from the list.',
-                style: TextStyle(
-                  color: AppColors.labelInk,
-                  fontSize: 13,
-                  height: 1.5,
-                ),
+              Text('Pick a room', style: NaviText.display(20)),
+              const SizedBox(height: 8),
+              const SharkTip(
+                text: 'Tap a door on the map or pick a room from the list.',
               ),
               const SizedBox(height: 8),
             ] else ...[
@@ -615,19 +602,15 @@ class _IndoorBuildingMapScreenState extends State<IndoorBuildingMapScreen> {
                       children: [
                         Text(
                           'Room $room',
-                          style: const TextStyle(
-                            color: _ink,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                          ),
+                          style: NaviText.display(24),
                         ),
                         const SizedBox(height: 3),
                         Text(
                           'VEC $room · Floor $_floor',
-                          style: const TextStyle(
+                          style: NaviText.body(
+                            13,
+                            weight: FontWeight.w600,
                             color: _slate,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
@@ -636,9 +619,7 @@ class _IndoorBuildingMapScreenState extends State<IndoorBuildingMapScreen> {
                   Flexible(
                     child: _Pill(
                       label: badge,
-                      background: onScan
-                          ? const Color(0xFFE3F4EC)
-                          : AppColors.accentSoft,
+                      background: onScan ? _verifiedBg : NaviColors.swatchSun,
                       foreground: onScan ? _verifiedGreen : _doorStroke,
                     ),
                   ),
@@ -647,35 +628,50 @@ class _IndoorBuildingMapScreenState extends State<IndoorBuildingMapScreen> {
               const SizedBox(height: 12),
               Text(
                 note,
-                style: const TextStyle(
-                  color: AppColors.labelInk,
-                  fontSize: 13,
+                style: NaviText.body(
+                  13,
+                  weight: FontWeight.w600,
+                  color: NaviColors.muted,
                   height: 1.5,
                 ),
               ),
               const SizedBox(height: 12),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.navy,
-                  disabledBackgroundColor: const Color(0xFFEEF1F5),
-                  disabledForegroundColor: AppColors.muted,
-                  minimumSize: const Size.fromHeight(52),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  textStyle: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
+              // FilledButton (not StickerButton): tests read its onPressed.
+              Container(
+                margin: const EdgeInsets.only(bottom: 4),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: canVerify && !_resolvingRoom
+                      ? Sticker.shadow(4)
+                      : null,
                 ),
-                onPressed: canVerify && !_resolvingRoom ? _verifyWithAr : null,
-                icon: const Icon(Icons.view_in_ar),
-                label: Text(
-                  !canVerify
-                      ? 'AR unavailable here'
-                      : _resolvingRoom
-                      ? 'Opening AR for VEC $room…'
-                      : 'Verify with AR',
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: NaviColors.gold,
+                    foregroundColor: NaviColors.ink,
+                    disabledBackgroundColor: NaviColors.white,
+                    disabledForegroundColor: NaviColors.muted,
+                    minimumSize: const Size.fromHeight(56),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(22),
+                      side: const BorderSide(
+                        color: NaviColors.ink,
+                        width: Sticker.border,
+                      ),
+                    ),
+                    textStyle: NaviText.display(18),
+                  ),
+                  onPressed: canVerify && !_resolvingRoom
+                      ? _verifyWithAr
+                      : null,
+                  icon: const Icon(Icons.view_in_ar_rounded),
+                  label: Text(
+                    !canVerify
+                        ? 'AR unavailable here'
+                        : _resolvingRoom
+                        ? 'Opening AR for VEC $room…'
+                        : 'Verify with AR',
+                  ),
                 ),
               ),
             ],
@@ -900,7 +896,7 @@ class _FloorPlan extends StatelessWidget {
       child: ClipRRect(
         borderRadius: const BorderRadius.all(_viewportRadius),
         child: ColoredBox(
-          color: const Color(0xFFF4F7FB),
+          color: NaviColors.shallows,
           child: InteractiveViewer(
             constrained: false,
             transformationController: transformationController,
@@ -1223,46 +1219,28 @@ class _FloorTab extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
-    child: Material(
-      color: selected ? const Color(0xFFFDCC00) : const Color(0x14FFFFFF),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: selected ? const Color(0xFFFDCC00) : const Color(0x38FFFFFF),
-          width: 1.5,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        height: 56,
+        decoration: Sticker.box(
+          color: selected ? NaviColors.gold : NaviColors.white,
+          radius: 16,
+          depth: 3,
         ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: SizedBox(
-          height: 56,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              ExcludeSemantics(
-                child: Text(
-                  '$floor',
-                  style: TextStyle(
-                    color: selected ? _ink : Colors.white,
-                    fontSize: 20,
-                    height: 1,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Floor $floor',
-                maxLines: 1,
-                style: TextStyle(
-                  color: selected ? _ink : const Color(0xFFC9D6E8),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ExcludeSemantics(
+              child: Text('$floor', style: NaviText.display(20, height: 1)),
+            ),
+            Text(
+              'Floor $floor',
+              maxLines: 1,
+              style: NaviText.body(10, height: 1.1),
+            ),
+          ],
         ),
       ),
     ),
@@ -1284,53 +1262,38 @@ class _RoomChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (Color background, Color foreground, Color border) = pinned
+    final (Color background, Color foreground) = pinned
         ? selected
-              ? (AppColors.navy, Colors.white, AppColors.navy)
-              : (Colors.white, _ink, const Color(0xFFD5DCE6))
+              ? (NaviColors.gold, _ink)
+              : (Colors.white, _ink)
         : selected
-        ? (AppColors.accentSoft, _doorStroke, _doorStroke)
-        : (const Color(0xFFF9F9F9), AppColors.labelInk, AppColors.faint);
+        ? (NaviColors.gold, _ink)
+        : (NaviColors.paper, NaviColors.muted);
     return Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: background,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: border, width: 1.5),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: pinned ? _doorFill : null,
-                      border: Border.all(color: _doorStroke, width: 1.5),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    room,
-                    style: TextStyle(
-                      color: foreground,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: Sticker.box(color: background, radius: 14, depth: 3),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: pinned ? _doorFill : null,
+                  border: Border.all(color: _doorStroke, width: 1.5),
+                ),
               ),
-            ),
+              const SizedBox(width: 8),
+              Text(room, style: NaviText.display(15, color: foreground)),
+            ],
           ),
         ),
       ),
@@ -1350,21 +1313,10 @@ class _MapButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => IconButton(
+  Widget build(BuildContext context) => StickerIconButton(
+    icon: icon,
     tooltip: tooltip,
     onPressed: onPressed,
-    icon: Icon(icon, size: 20),
-    style: IconButton.styleFrom(
-      fixedSize: const Size(44, 44),
-      backgroundColor: Colors.white,
-      foregroundColor: _ink,
-      elevation: 2,
-      shadowColor: const Color(0x1A101828),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0xFFE2E8F0)),
-      ),
-    ),
   );
 }
 
@@ -1385,15 +1337,9 @@ class _Pill extends StatelessWidget {
     decoration: BoxDecoration(
       color: background,
       borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: NaviColors.ink, width: 2),
     ),
-    child: Text(
-      label,
-      style: TextStyle(
-        color: foreground,
-        fontSize: 12,
-        fontWeight: FontWeight.w800,
-      ),
-    ),
+    child: Text(label, style: NaviText.display(12, color: foreground)),
   );
 }
 
@@ -1412,19 +1358,11 @@ class _SectionTitle extends StatelessWidget {
     children: [
       Text(
         title,
-        style: const TextStyle(
-          color: _ink,
-          fontSize: 15,
-          fontWeight: FontWeight.w800,
-        ),
+        style: NaviText.display(16),
       ),
       Text(
         caption,
-        style: const TextStyle(
-          color: _slate,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
+        style: NaviText.body(12, weight: FontWeight.w600, color: _slate),
       ),
     ],
   );
@@ -1453,11 +1391,7 @@ class _Legend extends StatelessWidget {
       const SizedBox(width: 6),
       Text(
         label,
-        style: const TextStyle(
-          fontSize: 12,
-          color: AppColors.labelInk,
-          fontWeight: FontWeight.w600,
-        ),
+        style: NaviText.body(12, weight: FontWeight.w600, color: _slate),
       ),
     ],
   );

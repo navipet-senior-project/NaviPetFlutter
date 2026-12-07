@@ -8,6 +8,8 @@ import 'package:permission_handler/permission_handler.dart';
 import '../data/floor_pressure.dart';
 import '../data/indoor_positioning_engine.dart';
 import '../data/indoor_wifi_fingerprints.dart';
+import '../theme/app_theme.dart';
+import '../widgets/sticker.dart';
 
 class IndoorPositioningScreen extends StatefulWidget {
   const IndoorPositioningScreen({super.key});
@@ -108,7 +110,13 @@ class _IndoorPositioningScreenState extends State<IndoorPositioningScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('VEC indoor positioning')),
+    backgroundColor: NaviColors.shallows,
+    appBar: AppBar(
+      backgroundColor: NaviColors.shallows,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: NaviColors.ink,
+      title: Text('VEC indoor positioning', style: NaviText.display(22)),
+    ),
     body: FutureBuilder<void>(
       future: _loading,
       builder: (context, snapshot) {
@@ -125,9 +133,9 @@ class _IndoorPositioningScreenState extends State<IndoorPositioningScreen> {
           builder: (context, _) => ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              const Text(
+              Text(
                 'Android Wi-Fi survey',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                style: _heading,
               ),
               const SizedBox(height: 6),
               Text(
@@ -157,6 +165,14 @@ class _IndoorPositioningScreenState extends State<IndoorPositioningScreen> {
                 ),
                 const SizedBox(height: 10),
                 FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: NaviColors.gold,
+                    foregroundColor: NaviColors.ink,
+                    side: const BorderSide(
+                      color: NaviColors.ink,
+                      width: Sticker.border,
+                    ),
+                  ),
                   onPressed: _engine.busy ? null : _capture,
                   icon: const Icon(Icons.wifi_find),
                   label: Text(
@@ -173,9 +189,9 @@ class _IndoorPositioningScreenState extends State<IndoorPositioningScreen> {
                 ),
               ],
               const Divider(height: 30),
-              const Text(
+              Text(
                 'Floor belief',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                style: _heading,
               ),
               DropdownButtonFormField<String>(
                 initialValue: _confirmedFloor,
@@ -214,7 +230,7 @@ class _IndoorPositioningScreenState extends State<IndoorPositioningScreen> {
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
                     _error!,
-                    style: const TextStyle(color: Colors.red),
+                    style: NaviText.body(14, color: NaviColors.danger),
                   ),
                 ),
               if (_engine.busy)
@@ -236,10 +252,15 @@ class _IndoorPositioningScreenState extends State<IndoorPositioningScreen> {
     ),
   );
 
+  static final _heading = NaviText.display(20);
+
   Widget _beliefCard() {
     final belief = _engine.floorBelief;
     final point = _engine.likelyPoint;
-    return Card(
+    return StickerCard(
+      radius: 20,
+      depth: 4,
+      padding: EdgeInsets.zero,
       child: ListTile(
         leading: const Icon(Icons.location_searching),
         title: Text(

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/indoor_ar_contract.dart';
 import '../data/indoor_building_catalog.dart';
 import '../data/indoor_ar_launcher.dart';
+import '../theme/app_theme.dart';
 
 /// Debug-only screen for the #41 transport spike: one request in, one result
 /// out, repeatable. Replaced by the real launch screen in build step 3.
@@ -58,13 +59,33 @@ class _IndoorArSpikeScreenState extends State<IndoorArSpikeScreen> {
     final distance = last?.checkDistanceM;
     final errorCode = last?.errorCode;
     return Scaffold(
-      appBar: AppBar(title: const Text('Indoor AR spike')),
+      backgroundColor: NaviColors.shallows,
+      appBar: AppBar(
+        backgroundColor: NaviColors.shallows,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: NaviColors.ink,
+        title: Text('Indoor AR spike', style: NaviText.display(22)),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text('Request: ${request.doorKey}, floor ${request.floor}'),
           const SizedBox(height: 16),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: NaviColors.gold,
+              foregroundColor: NaviColors.ink,
+              disabledBackgroundColor: NaviColors.white,
+              minimumSize: const Size.fromHeight(56),
+              textStyle: NaviText.display(20),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+                side: const BorderSide(
+                  color: NaviColors.ink,
+                  width: Sticker.border,
+                ),
+              ),
+            ),
             onPressed: _running ? null : _launch,
             child: const Text('Launch AR'),
           ),
