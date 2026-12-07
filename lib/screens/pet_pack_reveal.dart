@@ -6,9 +6,10 @@ import 'package:flutter/services.dart';
 
 import '../data/pet_item_catalog.dart';
 import '../data/pet_pack_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/sticker.dart';
 
-const _deepBlue = Color(0xFF101C40);
-const _gold = Color(0xFFFFDA78);
+const _backBorder = Color(0xB3FFFFFF);
 
 Color rarityGlow(PetRarity rarity) => switch (rarity) {
   PetRarity.common => Colors.white,
@@ -69,20 +70,57 @@ class PetPackReveal extends StatefulWidget {
   State<PetPackReveal> createState() => _PetPackRevealState();
 }
 
-enum _RevealPhase { sealed, tearing, arriving, ready, flipping, revealed }
+enum _RevealPhase { sealed, tearing, ready, flipping, revealed }
 
 class _PetPackRevealState extends State<PetPackReveal>
-    with SingleTickerProviderStateMixin {
-  late final _motion = AnimationController(vsync: this);
-  late final _rarest = widget.opening.rewards.reduce(
+    with TickerProviderStateMixin {
+  // Flip timeline (ms): others flip one by one, the rarest waits face-down.
+  static const _stagger = 170;
+  static const _flipMs = 360;
+  static const _hold = 450;
+  static const _rarestMs = 500;
+
+  late final _motion = AnimationController(vsync: this); // drag progress
+  late final _exit = AnimationController(vsync: this); // tear exit + arrival
+  late final _seq = AnimationController(vsync: this); // flip timeline
+  late final _rewards = widget.opening.rewards;
+  late final _rarest = _rewards.reduce(
     (a, b) => a.item.rarity.index >= b.item.rarity.index ? a : b,
   );
+  late final _rarestIndex = _rewards.indexOf(_rarest);
   _RevealPhase _phase = _RevealPhase.sealed;
   bool _draggingFromLeft = false;
+  bool _heavyFired = false;
+
+  int get _rarestStart =>
+      (_rewards.length > 1 ? (_rewards.length - 2) * _stagger + _flipMs : 0) +
+      _hold;
+  int get _total => _rarestStart + _rarestMs + 150;
+  bool get _big => _rarest.item.rarity.index >= PetRarity.epic.index;
+
+  @override
+  void initState() {
+    super.initState();
+    _seq.addListener(_heavyOnRarest);
+    // The purchase snackbar must not sit on top of the tear screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    });
+  }
+
+  void _heavyOnRarest() {
+    if (_heavyFired || !_big) return;
+    if (_seq.value * _total >= _rarestStart + _rarestMs * .5) {
+      _heavyFired = true;
+      HapticFeedback.heavyImpact();
+    }
+  }
 
   @override
   void dispose() {
     _motion.dispose();
+    _exit.dispose();
+    _seq.dispose();
     super.dispose();
   }
 
@@ -114,30 +152,25 @@ class _PetPackRevealState extends State<PetPackReveal>
     }
   }
 
+  void _cancelDrag() {
+    _draggingFromLeft = false;
+    _endDrag();
+  }
+
   Future<void> _tear() async {
     if (_phase != _RevealPhase.sealed) return;
     _draggingFromLeft = false;
     HapticFeedback.lightImpact();
     if (MediaQuery.disableAnimationsOf(context)) {
+      _exit.value = 1;
       setState(() => _phase = _RevealPhase.ready);
       return;
     }
     setState(() => _phase = _RevealPhase.tearing);
     try {
-      await _motion
-          .animateTo(
-            1,
-            duration: Duration(
-              milliseconds: (200 + 250 * (1 - _motion.value)).round(),
-            ),
-            curve: Curves.easeOutCubic,
-          )
-          .orCancel;
-      if (!mounted) return;
-      _motion.value = 0;
-      setState(() => _phase = _RevealPhase.arriving);
-      await _motion
-          .animateTo(1, duration: const Duration(milliseconds: 760))
+      // One continuous exit: strip flies off, pack slides away, card rises.
+      await _exit
+          .animateTo(1, duration: const Duration(milliseconds: 640))
           .orCancel;
     } on TickerCanceled {
       return;
@@ -147,223 +180,326 @@ class _PetPackRevealState extends State<PetPackReveal>
 
   Future<void> _flip() async {
     if (_phase != _RevealPhase.ready) return;
-    HapticFeedback.lightImpact();
     if (MediaQuery.disableAnimationsOf(context)) {
       setState(() => _phase = _RevealPhase.revealed);
       return;
     }
-    _motion.value = 0;
+    HapticFeedback.lightImpact();
+    _seq.duration = Duration(milliseconds: _total);
     setState(() => _phase = _RevealPhase.flipping);
     try {
-      await _motion
-          .animateTo(1, duration: const Duration(milliseconds: 980))
-          .orCancel;
+      await _seq.forward(from: 0).orCancel;
     } on TickerCanceled {
       return;
     }
     if (mounted) setState(() => _phase = _RevealPhase.revealed);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final opening = widget.opening;
-    final rarest = _rarest;
-    final glow = rarityGlow(rarest.item.rarity);
-    final revealed = _phase == _RevealPhase.revealed;
-    final sealed = _phase == _RevealPhase.sealed;
-    final ready = _phase == _RevealPhase.ready;
-    final packVisible = sealed || _phase == _RevealPhase.tearing;
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: _deepBlue,
-        foregroundColor: Colors.white,
-        title: const Text('Fin Style Pack'),
-      ),
-      backgroundColor: _deepBlue,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 352,
-                  height: 348,
-                  child: Center(
-                    child: packVisible
-                        ? GestureDetector(
-                            key: const ValueKey('pack-tear-swipe'),
-                            behavior: HitTestBehavior.opaque,
-                            dragStartBehavior: DragStartBehavior.down,
-                            onHorizontalDragStart: sealed ? _startDrag : null,
-                            onHorizontalDragUpdate: sealed ? _updateDrag : null,
-                            onHorizontalDragEnd: sealed
-                                ? (_) => _endDrag()
-                                : null,
-                            onHorizontalDragCancel: sealed ? _cancelDrag : null,
-                            child: AnimatedBuilder(
-                              animation: _motion,
-                              builder: (_, _) => _TornPack(
-                                progress: _motion.value,
-                                releasing: !sealed,
-                                quantity: opening.rewards.length,
-                              ),
-                            ),
-                          )
-                        : GestureDetector(
-                            onTap: ready ? _flip : null,
-                            child: _CardReveal(
-                              motion: _motion,
-                              phase: _phase,
-                              reward: rarest,
-                              glow: glow,
-                            ),
-                          ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                if (sealed)
-                  const Text(
-                    'Swipe left to right to tear the pack',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white),
-                  ),
-                if (revealed)
-                  Text(
-                    opening.rewards.length == 1
-                        ? rarest.duplicate
-                              ? 'Already in your wardrobe · +${rarest.refund} gems'
-                              : 'Added to your wardrobe'
-                        : '${opening.rewards.length} packs opened · ${rarest.item.rarity.name.toUpperCase()} best pull',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: glow, fontWeight: FontWeight.bold),
-                  ),
-                if (revealed && opening.rewards.length > 1) ...[
-                  const SizedBox(height: 12),
-                  for (final reward in opening.rewards)
-                    ListTile(
-                      dense: true,
-                      leading: SizedBox.square(
-                        dimension: 42,
-                        child: PetItemArt(item: reward.item),
-                      ),
-                      title: Text(reward.item.name),
-                      subtitle: Text(reward.item.rarity.name.toUpperCase()),
-                      trailing: reward.duplicate
-                          ? Text('+${reward.refund} gems')
-                          : const Icon(Icons.check, color: Colors.white),
-                      textColor: Colors.white,
-                      iconColor: Colors.white,
-                    ),
-                  if (opening.totalRefund > 0)
-                    Text(
-                      '${opening.totalRefund} gems refunded for duplicates',
-                      style: const TextStyle(
-                        color: _gold,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                ],
-                const SizedBox(height: 14),
-                FilledButton(
-                  onPressed: switch (_phase) {
-                    _RevealPhase.sealed => _tear,
-                    _RevealPhase.ready => _flip,
-                    _RevealPhase.revealed => () => Navigator.of(context).pop(),
-                    _ => null,
-                  },
-                  child: Text(switch (_phase) {
-                    _RevealPhase.sealed => 'Tear open',
-                    _RevealPhase.tearing ||
-                    _RevealPhase.arriving => 'Opening pack…',
-                    _RevealPhase.ready => 'Flip card',
-                    _RevealPhase.flipping => 'Revealing…',
-                    _RevealPhase.revealed => 'Done',
-                  }),
-                ),
-              ],
+  void _skip() {
+    _seq.stop();
+    setState(() => _phase = _RevealPhase.revealed);
+  }
+
+  double _ms() => switch (_phase) {
+    _RevealPhase.revealed => double.infinity,
+    _RevealPhase.flipping => _seq.value * _total,
+    _ => 0,
+  };
+
+  double _cellT(int i, double ms) {
+    final t = i == _rarestIndex
+        ? (ms - _rarestStart) / _rarestMs
+        : (ms - (i < _rarestIndex ? i : i - 1) * _stagger) / _flipMs;
+    return Curves.easeInOutCubic.transform(t.clamp(0.0, 1.0));
+  }
+
+  Widget _cell(int i, double ms, {double? width}) {
+    final reward = _rewards[i];
+    final t = _cellT(i, ms);
+    final face = t > .5;
+    final rarest = i == _rarestIndex;
+    final holding = rarest && ms > _rarestStart - _hold && ms < _rarestStart;
+    final wiggle = holding ? math.sin(ms * .045) * .05 : 0.0;
+    final scale = holding
+        ? 1 + .05 * math.sin((ms - (_rarestStart - _hold)) / _hold * math.pi)
+        : 1.0;
+    final card = Transform(
+      alignment: Alignment.center,
+      transform: Matrix4.identity()
+        ..setEntry(3, 2, .0015)
+        ..rotateY(t * math.pi)
+        ..rotateZ(wiggle)
+        ..scaleByDouble(scale, scale, 1, 1),
+      child: face
+          ? Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.rotationY(math.pi),
+              child: _RewardCard(
+                key: rarest ? const ValueKey('pack-reward-card') : null,
+                reward: reward,
+              ),
+            )
+          : _RewardCard(
+              key: rarest ? const ValueKey('pack-reward-card') : null,
             ),
+    );
+    if (width == null) return card;
+    return SizedBox(
+      width: width,
+      height: width * _RewardCard.height / _RewardCard.width,
+      child: FittedBox(child: card),
+    );
+  }
+
+  Widget _content() => AnimatedBuilder(
+    animation: _seq,
+    builder: (context, _) {
+      final ms = _ms();
+      final revealed = _phase == _RevealPhase.revealed;
+      final multi = _rewards.length > 1;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!multi)
+            _cell(0, ms)
+          else
+            LayoutBuilder(
+              builder: (_, c) {
+                final cols = _rewards.length <= 4
+                    ? _rewards.length
+                    : (_rewards.length <= 6 ? 3 : 5);
+                final w = math.min(104.0, (c.maxWidth - (cols - 1) * 8) / cols);
+                return Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (var i = 0; i < _rewards.length; i++)
+                      _cell(i, ms, width: w),
+                  ],
+                );
+              },
+            ),
+          if (revealed) ...[const SizedBox(height: 18), _summary()],
+        ],
+      );
+    },
+  );
+
+  Widget _summary() {
+    final opening = widget.opening;
+    final n = _rewards.length;
+    final dupes = _rewards.where((r) => r.duplicate).length;
+    final refund = opening.totalRefund;
+    final String title;
+    final String line;
+    if (n == 1) {
+      title = _rarest.duplicate
+          ? 'Already in your wardrobe'
+          : 'New for your wardrobe';
+      line = _rarest.duplicate
+          ? '+${_rarest.refund} gems'
+          : 'Added to your wardrobe';
+    } else {
+      title =
+          '$n packs opened · ${_rarest.item.rarity.name.toUpperCase()} best pull';
+      line = dupes == 0
+          ? '$n new'
+          : '${n - dupes} new · $dupes ${dupes == 1 ? 'duplicate' : 'duplicates'}'
+                ' → +$refund gems';
+    }
+    return StickerCard(
+      radius: 22,
+      depth: 5,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(title, textAlign: TextAlign.center, style: NaviText.display(18)),
+          const SizedBox(height: 4),
+          Text(
+            line,
+            textAlign: TextAlign.center,
+            style: NaviText.body(16, weight: FontWeight.w800),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  void _cancelDrag() {
-    _draggingFromLeft = false;
-    _endDrag();
-  }
-}
-
-class _CardReveal extends StatelessWidget {
-  const _CardReveal({
-    required this.motion,
-    required this.phase,
-    required this.reward,
-    required this.glow,
-  });
-
-  final Animation<double> motion;
-  final _RevealPhase phase;
-  final PackReward reward;
-  final Color glow;
-
-  @override
-  Widget build(BuildContext context) {
-    final back = _RewardCard(glow: glow);
-    final face = _RewardCard(glow: glow, reward: reward);
-    return AnimatedBuilder(
-      animation: motion,
+  Widget _glow() => IgnorePointer(
+    child: AnimatedBuilder(
+      animation: Listenable.merge([_seq, _exit]),
       builder: (_, _) {
-        final arriving = phase == _RevealPhase.arriving;
-        final flipping = phase == _RevealPhase.flipping;
-        final spinning = arriving || flipping;
-        final progress = spinning ? motion.value : 0.0;
-        final angle = arriving
-            ? (Curves.easeOutCubic.transform(progress) - 1) * math.pi * 2
-            : Curves.easeInOutCubic.transform(progress) * math.pi * 3;
-        // Keep the reward hidden until the last turn, then present it upright.
-        final showFace =
-            phase == _RevealPhase.revealed || angle >= math.pi * 2.5;
-        final rotation = showFace && flipping ? angle - math.pi * 3 : angle;
-        return Stack(
-          fit: StackFit.expand,
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            RepaintBoundary(
-              child: CustomPaint(
-                painter: _RarityLight(
-                  glow,
-                  progress: progress,
-                  bright: spinning,
-                ),
+        if (_phase == _RevealPhase.sealed) return const SizedBox.shrink();
+        final shown = _cellT(_rarestIndex, _ms()) > .5;
+        return Opacity(
+          opacity: (shown ? 1.0 : .3) * _exit.value,
+          child: RepaintBoundary(
+            child: CustomPaint(
+              size: Size.infinite,
+              painter: _RarityLight(
+                shown ? rarityGlow(_rarest.item.rarity) : Colors.white,
+                progress: _seq.value,
+                bright: _phase == _RevealPhase.flipping,
               ),
             ),
-            Center(
-              child: Transform.translate(
-                offset: Offset(
-                  0,
-                  arriving
-                      ? 42 * (1 - Curves.easeOutCubic.transform(progress))
-                      : 0,
-                ),
-                child: Transform(
-                  alignment: Alignment.center,
-                  transform: Matrix4.identity()
-                    ..setEntry(3, 2, .0015)
-                    ..rotateY(rotation)
-                    ..rotateZ(
-                      spinning ? math.sin(progress * math.pi * 2) * .09 : 0,
-                    ),
-                  child: showFace ? face : back,
-                ),
+          ),
+        );
+      },
+    ),
+  );
+
+  Widget _flash() => IgnorePointer(
+    child: AnimatedBuilder(
+      animation: _seq,
+      builder: (_, _) {
+        final peak = _rarestStart + _rarestMs * .5;
+        final v = _phase == _RevealPhase.flipping
+            ? 1 - ((_seq.value * _total - peak).abs() / 200).clamp(0.0, 1.0)
+            : 0.0;
+        return ColoredBox(
+          color: Colors.white.withValues(alpha: v * (_big ? .9 : .35)),
+          child: const SizedBox.expand(),
+        );
+      },
+    ),
+  );
+
+  Widget _pack(bool sealed) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      GestureDetector(
+        key: const ValueKey('pack-tear-swipe'),
+        behavior: HitTestBehavior.opaque,
+        dragStartBehavior: DragStartBehavior.down,
+        onHorizontalDragStart: sealed ? _startDrag : null,
+        onHorizontalDragUpdate: sealed ? _updateDrag : null,
+        onHorizontalDragEnd: sealed ? (_) => _endDrag() : null,
+        onHorizontalDragCancel: sealed ? _cancelDrag : null,
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_motion, _exit]),
+          builder: (_, _) => _TornPack(
+            drag: _motion.value,
+            exit: sealed ? null : _exit.value,
+            quantity: _rewards.length,
+          ),
+        ),
+      ),
+      const SizedBox(height: 22),
+      Opacity(
+        opacity: sealed ? 1 : 0,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.swipe_rounded, color: NaviColors.paper, size: 24),
+            const SizedBox(width: 8),
+            Text(
+              'Swipe to tear',
+              style: NaviText.display(
+                18,
+                weight: FontWeight.w600,
+                color: NaviColors.paper,
               ),
             ),
           ],
-        );
-      },
+        ),
+      ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final sealed = _phase == _RevealPhase.sealed;
+    final tearing = _phase == _RevealPhase.tearing;
+    final ready = _phase == _RevealPhase.ready;
+    final multi = _rewards.length > 1;
+    final skipping = multi && _phase == _RevealPhase.flipping;
+    return Scaffold(
+      backgroundColor: NaviColors.ink,
+      appBar: AppBar(
+        backgroundColor: NaviColors.ink,
+        foregroundColor: NaviColors.paper,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(
+          'Fin Style Pack',
+          style: NaviText.display(18, color: NaviColors.paper),
+        ),
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: Stack(
+                children: [
+                  Positioned.fill(child: _glow()),
+                  if (!sealed)
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTap: ready ? _flip : null,
+                        child: AnimatedBuilder(
+                          animation: _exit,
+                          builder: (_, child) {
+                            final e = Curves.easeOutCubic.transform(
+                              const Interval(.2, .9).transform(_exit.value),
+                            );
+                            return Opacity(
+                              opacity: e,
+                              child: Transform.translate(
+                                offset: Offset(0, 90 * (1 - e)),
+                                child: Transform.scale(
+                                  scale: .85 + .15 * e,
+                                  child: child,
+                                ),
+                              ),
+                            );
+                          },
+                          child: LayoutBuilder(
+                            builder: (_, c) => SingleChildScrollView(
+                              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: c.maxHeight - 24,
+                                ),
+                                child: Center(child: _content()),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (sealed || tearing) Center(child: _pack(sealed)),
+                  Positioned.fill(child: _flash()),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+              child: skipping
+                  ? StickerButton.secondary(label: 'Skip', onPressed: _skip)
+                  : StickerButton(
+                      label: switch (_phase) {
+                        _RevealPhase.sealed => 'Tear open',
+                        _RevealPhase.tearing => 'Opening pack…',
+                        _RevealPhase.ready => 'Flip card',
+                        _RevealPhase.flipping => 'Revealing…',
+                        _RevealPhase.revealed => 'Done',
+                      },
+                      onPressed: switch (_phase) {
+                        _RevealPhase.sealed => _tear,
+                        _RevealPhase.ready => _flip,
+                        _RevealPhase.revealed => () => Navigator.of(
+                          context,
+                        ).pop(),
+                        _ => null,
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -442,59 +578,83 @@ class _RarityLight extends CustomPainter {
 
 class _TornPack extends StatelessWidget {
   const _TornPack({
-    required this.progress,
-    required this.releasing,
+    required this.drag,
+    required this.exit,
     required this.quantity,
   });
 
-  final double progress;
-  final bool releasing;
+  final double drag;
+  final double? exit; // null while sealed, else 0..1 exit progress
   final int quantity;
 
   @override
   Widget build(BuildContext context) {
-    final lift = progress * (releasing ? 1 : .35);
-    final fade = releasing ? 1 - math.pow(progress, 3).toDouble() : 1.0;
-    return Opacity(
-      opacity: fade,
-      child: SizedBox(
-        width: FinStylePack.width,
-        height: FinStylePack.height,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Transform.translate(
-              offset: Offset(0, releasing ? 58 * progress : 0),
+    final e = Curves.easeInCubic.transform(exit ?? 0);
+    final lift = drag * .35;
+    final tear = exit == null ? drag : drag + (1 - drag) * math.min(1, e * 5);
+    final strip = Offset(60 * lift + 200 * e, -78 * lift - 150 * e);
+    return SizedBox(
+      width: FinStylePack.width,
+      height: FinStylePack.height,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Opacity(
+            opacity: 1 - e,
+            child: Transform.translate(
+              offset: Offset(0, 240 * e),
               child: const ClipPath(
                 clipper: _PackSection(top: false),
                 child: FinStylePack(),
               ),
             ),
-            Transform.translate(
-              offset: Offset(60 * lift, -78 * lift),
+          ),
+          Opacity(
+            opacity: (1 - e * 1.3).clamp(0.0, 1.0),
+            child: Transform.translate(
+              offset: strip,
               child: Transform.rotate(
                 alignment: Alignment.topRight,
-                angle: .48 * lift,
+                angle: .48 * lift + 1.1 * e,
                 child: const ClipPath(
                   clipper: _PackSection(top: true),
                   child: FinStylePack(),
                 ),
               ),
             ),
-            IgnorePointer(
+          ),
+          Opacity(
+            opacity: 1 - e,
+            child: IgnorePointer(
               child: CustomPaint(
                 size: const Size(FinStylePack.width, FinStylePack.height),
-                painter: _TearLine(progress),
+                painter: _TearLine(tear),
               ),
             ),
-            if (quantity > 1)
-              Positioned(
-                bottom: 8,
-                right: 4,
-                child: Chip(label: Text('×$quantity')),
+          ),
+          if (quantity > 1)
+            Positioned(
+              right: -10,
+              top: 78,
+              child: Opacity(
+                opacity: 1 - e,
+                child: Transform.rotate(
+                  angle: .14,
+                  child: Container(
+                    width: 52,
+                    height: 52,
+                    alignment: Alignment.center,
+                    decoration: Sticker.box(
+                      color: NaviColors.gold,
+                      radius: 26,
+                      depth: 4,
+                    ),
+                    child: Text('×$quantity', style: NaviText.display(20)),
+                  ),
+                ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
@@ -567,56 +727,123 @@ class _TearLine extends CustomPainter {
 }
 
 class _RewardCard extends StatelessWidget {
-  const _RewardCard({required this.glow, this.reward});
-  final Color glow;
-  final PackReward? reward;
+  const _RewardCard({super.key, this.reward});
+  final PackReward? reward; // null = face-down
+
+  static const width = 216.0;
+  static const height = 298.0;
 
   @override
   Widget build(BuildContext context) {
+    final reward = this.reward;
     final item = reward?.item;
+    // Face-down cards glow neutral white so the rarity is not spoiled.
+    final rarity = item == null ? _backBorder : rarityGlow(item.rarity);
     return Container(
-      key: const ValueKey('pack-reward-card'),
-      width: 216,
-      height: 298,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        border: Border.all(color: glow, width: 4),
-        borderRadius: BorderRadius.circular(18),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: item == null
-              ? [
-                  Color.alphaBlend(glow.withValues(alpha: .23), _deepBlue),
-                  _deepBlue,
-                ]
-              : const [Color(0xFFFFF3CF), Color(0xFFC5F4FA), Color(0xFFE5D6FF)],
-        ),
-        boxShadow: [
-          BoxShadow(color: glow.withValues(alpha: .35), blurRadius: 25),
-        ],
-      ),
-      child: item == null
-          ? Icon(Icons.waves_rounded, size: 90, color: glow)
-          : Column(
-              children: [
-                const Icon(Icons.auto_awesome, color: _deepBlue, size: 22),
-                Expanded(child: PetItemArt(item: item)),
-                Text(
-                  item.name,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: _deepBlue,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w900,
-                  ),
+      width: width,
+      height: height,
+      decoration: Sticker.box(color: NaviColors.ink, radius: 26, depth: 5),
+      child: Container(
+        key: key,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          border: Border.all(color: rarity, width: 4),
+          borderRadius: BorderRadius.circular(22),
+          gradient: item == null
+              ? const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF2F5099),
+                    Color(0xFF15295F),
+                    Color(0xFF0E1B42),
+                  ],
+                )
+              : const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFFEAF7FF), Color(0xFFF3ECFF)],
                 ),
-                Text(
-                  item.category.name.toUpperCase(),
-                  style: const TextStyle(color: _deepBlue, letterSpacing: 2),
-                ),
-              ],
+          boxShadow: [
+            BoxShadow(
+              color: (item == null ? Colors.white : rarity).withValues(
+                alpha: .35,
+              ),
+              blurRadius: 25,
             ),
+          ],
+        ),
+        child: item == null
+            ? const Center(
+                child: Icon(Icons.waves_rounded, size: 80, color: Colors.white),
+              )
+            : Stack(
+                children: [
+                  Column(
+                    children: [
+                      Expanded(child: PetItemArt(item: item)),
+                      Text(
+                        item.name,
+                        textAlign: TextAlign.center,
+                        style: NaviText.display(22, weight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: rarity,
+                          border: Border.all(color: NaviColors.ink, width: 2),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          item.rarity.name.toUpperCase(),
+                          style: NaviText.display(13),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (reward!.duplicate)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 96,
+                      child: Transform.rotate(
+                        angle: -.2,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          decoration: BoxDecoration(
+                            color: NaviColors.paper.withValues(alpha: .95),
+                            border: Border.all(
+                              color: NaviColors.danger,
+                              width: 2,
+                            ),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'ALREADY OWNED',
+                                style: NaviText.display(
+                                  17,
+                                  color: NaviColors.danger,
+                                ),
+                              ),
+                              Text(
+                                '+${reward.refund} gems',
+                                style: NaviText.display(16),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+      ),
     );
   }
 }

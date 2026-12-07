@@ -118,7 +118,7 @@ void main() {
   );
 
   testWidgets(
-    'A left-to-right tear spins the best reward in its rarity color',
+    'A left-to-right tear keeps the card neutral until the flip reveals rarity',
     (tester) async {
       final common = petItemCatalog.firstWhere(
         (item) => item.rarity == PetRarity.common,
@@ -160,10 +160,12 @@ void main() {
         return (decoration.border! as Border).top.color;
       }
 
-      expect(cardColor(), const Color(0xFFB478FF));
+      // Face-down cards stay neutral so the rarity is not spoiled.
+      final neutral = const Color(0xB3FFFFFF);
+      expect(cardColor(), neutral);
       expect(find.text('Opening pack…'), findsOneWidget);
       await tester.pumpAndSettle();
-      expect(cardColor(), const Color(0xFFB478FF));
+      expect(cardColor(), neutral);
       expect(find.text(epic.name), findsNothing);
 
       await tester.tap(find.text('Flip card'));
@@ -172,6 +174,40 @@ void main() {
       expect(find.text('2 packs opened · EPIC best pull'), findsOneWidget);
     },
   );
+
+  testWidgets('Done stays on screen after revealing ten packs', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final common = petItemCatalog.firstWhere(
+      (item) => item.rarity == PetRarity.common,
+    );
+    final epic = petItemCatalog.firstWhere(
+      (item) => item.rarity == PetRarity.epic,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PetPackReveal(
+          opening: PackOpening(
+            [
+              for (var i = 0; i < 9; i++)
+                PackReward(common, i > 0, i > 0 ? 2 : 0),
+              PackReward(epic, false, 0),
+            ],
+            100,
+            0,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Tear open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Flip card'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Skip').hitTestable(), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Done').hitTestable(), findsOneWidget);
+    expect(find.text('2 new · 8 duplicates → +16 gems'), findsOneWidget);
+  });
 
   testWidgets('Buy a bundle, reveal a reward and wear it in the wardrobe', (
     tester,
@@ -245,7 +281,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Flip card'));
     await tester.pumpAndSettle();
-    expect(find.text('16 gems refunded for duplicates'), findsOneWidget);
+    expect(find.text('0 new · 4 duplicates → +16 gems'), findsOneWidget);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(find.text('0 unopened'), findsOneWidget);
