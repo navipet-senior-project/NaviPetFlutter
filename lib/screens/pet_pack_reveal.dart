@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../data/pet_item_catalog.dart';
 import '../data/pet_pack_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/pet_item_image.dart';
 import '../widgets/sticker.dart';
 
 part 'pet_pack_effects.dart';
@@ -60,7 +61,7 @@ class PetItemArt extends StatelessWidget {
               excludeFromSemantics: true,
             ),
           ),
-          Image.asset(item.asset, excludeFromSemantics: true),
+          PetItemImage(item: item),
         ],
       ),
     ),
@@ -172,7 +173,7 @@ class _PetPackRevealState extends State<PetPackReveal>
         _bodyPack,
         _stripPack,
         'assets/images/navipet-open.png',
-        for (final reward in _rewards) reward.item.asset,
+        for (final reward in _rewards) ?reward.item.asset,
       }) {
         precacheImage(AssetImage(asset), context);
       }
@@ -850,7 +851,9 @@ class _PetPackRevealState extends State<PetPackReveal>
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final rarity in PetRarity.values)
+            for (final PetPackTier(:rarity, :duplicateRefund)
+                in (widget.opening.catalog ?? const PetPackCatalog.bundled())
+                    .tiers)
               DecoratedBox(
                 decoration: Sticker.box(
                   color: NaviColors.white,
@@ -892,7 +895,7 @@ class _PetPackRevealState extends State<PetPackReveal>
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        '+${rarity.duplicateRefund}',
+                        '+$duplicateRefund',
                         style: NaviText.display(14, height: 16 / 14),
                       ),
                       const SizedBox(width: 2),
