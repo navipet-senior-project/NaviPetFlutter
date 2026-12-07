@@ -235,12 +235,12 @@ class _PetPackRevealState extends State<PetPackReveal>
               alignment: Alignment.center,
               transform: Matrix4.rotationY(math.pi),
               child: _RewardCard(
-                key: rarest ? const ValueKey('pack-reward-card') : null,
+                cardKey: rarest ? const ValueKey('pack-reward-card') : null,
                 reward: reward,
               ),
             )
           : _RewardCard(
-              key: rarest ? const ValueKey('pack-reward-card') : null,
+              cardKey: rarest ? const ValueKey('pack-reward-card') : null,
             ),
     );
     if (width == null) return card;
@@ -727,8 +727,10 @@ class _TearLine extends CustomPainter {
 }
 
 class _RewardCard extends StatelessWidget {
-  const _RewardCard({super.key, this.reward});
+  const _RewardCard({this.cardKey, this.reward});
   final PackReward? reward; // null = face-down
+  /// Keys the outlined face so tests can read its border; one key, one element.
+  final Key? cardKey;
 
   static const width = 216.0;
   static const height = 298.0;
@@ -744,7 +746,7 @@ class _RewardCard extends StatelessWidget {
       height: height,
       decoration: Sticker.box(color: NaviColors.ink, radius: 26, depth: 5),
       child: Container(
-        key: key,
+        key: cardKey,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           border: Border.all(color: rarity, width: 4),
