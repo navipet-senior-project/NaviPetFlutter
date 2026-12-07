@@ -94,7 +94,7 @@ class RoutePreviewSheet extends StatelessWidget {
                       Text(
                         destination.name,
                         textAlign: TextAlign.right,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: NaviText.display(18),
                       ),

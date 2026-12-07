@@ -266,7 +266,7 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
               ),
               const SizedBox(height: 8),
               Wrap(
-                spacing: 7,
+                spacing: 6,
                 children: List.generate(7, (index) {
                   final day = index + 1;
                   return ChoiceChip(
@@ -277,7 +277,9 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
                     backgroundColor: NaviColors.white,
                     side: const BorderSide(color: NaviColors.ink, width: 2.5),
                     shape: const CircleBorder(),
-                    padding: const EdgeInsets.all(8),
+                    // Tight chips so all seven days fit on one row.
+                    labelPadding: EdgeInsets.zero,
+                    padding: const EdgeInsets.all(10),
                     onSelected: (selected) => setState(() {
                       selected ? _weekdays.add(day) : _weekdays.remove(day);
                     }),
