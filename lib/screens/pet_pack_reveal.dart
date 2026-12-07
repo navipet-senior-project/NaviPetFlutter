@@ -14,6 +14,8 @@ part 'pet_pack_effects.dart';
 
 const _revealBackground = Color(0xFF0F1B3D);
 const _backBorder = Color(0xB3FFFFFF);
+const _summaryMuted = Color(0xFF6B7A90);
+const _summaryGreen = Color(0xFF1E9E55);
 
 Color rarityGlow(PetRarity rarity) => switch (rarity) {
   PetRarity.common => NaviColors.white,
@@ -90,7 +92,9 @@ class _PetPackRevealState extends State<PetPackReveal>
           : 9000,
     ),
   )..addListener(_heavyOnRarest);
-  late final _animation = Listenable.merge([_idle, _motion, _timeline]);
+  late final _seam = _packSeam(
+    Size(_packWidth, _packWidth * 1.25),
+  ).computeMetrics().single;
 
   late final _rewards = widget.opening.rewards;
   late final _rarest = _rewards.reduce(
@@ -276,7 +280,7 @@ class _PetPackRevealState extends State<PetPackReveal>
     final slot = i % columns - (rowCount - 1) / 2;
     return Offset(
       195 + slot * _fanSpacing(columns),
-      (count <= 4 ? 315 : 180) + row * 155 + slot * slot * 4.25,
+      (count <= 4 ? 315 : 185) + row * 155 + slot * slot * 4.25,
     );
   }
 
@@ -284,7 +288,7 @@ class _PetPackRevealState extends State<PetPackReveal>
 
   double _fanAngle(int i) => (_fanCenter(i).dx - 195) * math.pi / 1560;
 
-  double _stampStart(int i) => _multi ? 75 + _dupes.indexOf(i) * .15 : 46.5;
+  double get _stampStart => _multi ? 75 : 46.5;
 
   double _gemStart(int i) {
     if (!_multi) return 56;
@@ -327,7 +331,7 @@ class _PetPackRevealState extends State<PetPackReveal>
     final reward = _rewards[i];
     final flip = _cardFlip(i, t);
     final face = flip > .5;
-    final stamp = _stampStart(i);
+    final stamp = _stampStart;
     final conversion = _gemStart(i);
     final vanish = reward.duplicate
         ? _progress(t, conversion, _multi ? conversion + 3 : 60)
@@ -428,7 +432,7 @@ class _PetPackRevealState extends State<PetPackReveal>
         ? 200.0
         : 220.0;
     final height = _multi
-        ? 124.0
+        ? 134.0
         : _duplicate
         ? 262.0
         : 290.0;
@@ -450,39 +454,44 @@ class _PetPackRevealState extends State<PetPackReveal>
               ..rotateY((face ? flip - 1 : flip) * math.pi),
             child: _RewardCard(
               cardKey: rarest ? const ValueKey('pack-reward-card') : null,
+              size: Size(width, height),
+              compact: _multi,
               reward: face ? reward : null,
               rim: rim,
               holo: holo,
             ),
           );
-    card = SizedBox(
-      width: width,
-      height: height,
-      child: FittedBox(fit: BoxFit.fill, child: card),
-    );
     if ((showStamp && !_multi) || stampOnly) {
-      card = Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [
-          card,
-          Transform.rotate(
-            angle: _multi ? -.20944 : -.17453,
-            child: Transform.scale(
-              scale: _keys(t, [
-                (stamp, _multi ? 2.2 : 2.4),
-                (stamp + 2, .92),
-                (stamp + 3.5, 1),
-              ]),
-              child: Opacity(
-                opacity: _progress(t, stamp, stamp + 2),
-                child: _stamp(reward),
+      card = SizedBox(
+        width: width,
+        height: height,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            card,
+            Positioned(
+              left: _multi ? 4 : -30,
+              right: _multi ? 4 : -30,
+              top: _multi ? 46 : 108,
+              child: Transform.rotate(
+                angle: _multi ? -.20944 : -.17453,
+                child: Transform.scale(
+                  scale: _keys(t, [
+                    (stamp, _multi ? 2.2 : 2.4),
+                    (stamp + 2, .92),
+                    (stamp + 3.5, 1),
+                  ]),
+                  child: Opacity(
+                    opacity: _progress(t, stamp, stamp + 2),
+                    child: _stamp(reward),
+                  ),
+                ),
               ),
             ),
-          ),
-          if (_duplicate && t >= 54)
-            Positioned.fill(child: CustomPaint(painter: const _CardCrack())),
-        ],
+            if (_duplicate && t >= 54)
+              Positioned.fill(child: CustomPaint(painter: const _CardCrack())),
+          ],
+        ),
       );
     }
     if (reward.duplicate && !stampOnly && t > conversion - 2) {
@@ -535,137 +544,74 @@ class _PetPackRevealState extends State<PetPackReveal>
     );
   }
 
-  Widget _stamp(PackReward reward) => DecoratedBox(
-    decoration: Sticker.box(
-      color: _multi ? const Color(0xFFE5484D) : NaviColors.gold,
-      radius: _multi ? 6 : 10,
-      depth: _multi ? 2 : 4,
-    ),
-    child: Padding(
-      padding: EdgeInsets.symmetric(horizontal: _multi ? 4 : 12, vertical: 4),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            _multi ? 'DUPLICATE' : 'ALREADY OWNED',
-            style: NaviText.display(
-              _multi ? 11 : 21,
-              color: _multi ? Colors.white : NaviColors.ink,
+  Widget _stamp(PackReward reward) {
+    const red = Color(0xFFE5484D);
+    return DecoratedBox(
+      decoration: _multi
+          ? BoxDecoration(
+              color: const Color(0xF0FFF9EC),
+              border: Border.all(color: red, width: 2),
+              borderRadius: BorderRadius.circular(8),
+            )
+          : Sticker.box(color: NaviColors.gold, radius: 10, depth: 4),
+      child: Padding(
+        padding: _multi
+            ? const EdgeInsets.fromLTRB(4, 5, 4, 6)
+            : const EdgeInsets.fromLTRB(8, 9, 8, 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                _multi ? 'DUPLICATE' : 'ALREADY OWNED',
+                style: _multi
+                    ? NaviText.display(
+                        11,
+                        color: red,
+                        height: 12 / 11,
+                      ).copyWith(letterSpacing: .3)
+                    : NaviText.display(
+                        21,
+                        height: 24 / 21,
+                      ).copyWith(letterSpacing: 1.5),
+              ),
             ),
-          ),
-          if (_multi)
-            Text(
-              '+${reward.refund} gems',
-              style: NaviText.display(11, color: Colors.white),
-            ),
-        ],
+            if (_multi)
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '+${reward.refund} gems',
+                  style: NaviText.display(10, height: 1.2),
+                ),
+              ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _summary(double t) {
-    final opening = widget.opening;
-    final n = _rewards.length;
-    final dupes = _dupes.length;
-    final refund = opening.totalRefund;
     final start = _multi ? 85.0 : 60.0;
     final progress = _progress(t, start, _multi ? 90 : 64, Curves.ease);
     if (progress == 0) return const SizedBox.shrink();
     return Positioned(
-      left: 20,
-      right: 20,
-      top: _multi
-          ? (n <= 4 ? 465 : 528)
-          : _duplicate
-          ? 452
-          : 580,
+      left: _multi ? 24 : 20,
+      right: _multi ? 24 : 20,
+      top: _multi ? 470 : 580,
+      bottom: 0,
       child: Opacity(
         opacity: progress,
         child: Transform.translate(
-          offset: Offset(0, (1 - progress) * (_duplicate ? 30 : 14)),
+          offset: Offset(0, (1 - progress) * (_multi ? 16 : 14)),
           child: Transform.scale(
             scale: _multi ? 1 : _keys(t, [(start, .9), (64, 1.06), (67, 1)]),
-            child: Center(
-              child: StickerCard(
-                color: _duplicate ? NaviColors.gold : NaviColors.paper,
-                radius: 24,
-                depth: 5,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                child: _multi
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '$n packs opened · ${_rarest.item.rarity.name.toUpperCase()} best pull',
-                            textAlign: TextAlign.center,
-                            style: NaviText.display(19),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            dupes == 0
-                                ? '$n new'
-                                : '${n - dupes} new · $dupes ${dupes == 1 ? 'duplicate' : 'duplicates'} → +$refund gems',
-                            textAlign: TextAlign.center,
-                            style: NaviText.body(17, weight: FontWeight.w800),
-                          ),
-                        ],
-                      )
-                    : _duplicate
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '+$refund gems',
-                                style: NaviText.display(36),
-                              ),
-                              const SizedBox(width: 8),
-                              const GemIcon(size: 32),
-                            ],
-                          ),
-                          Text(
-                            'Already in your wardrobe',
-                            style: NaviText.body(16),
-                          ),
-                        ],
-                      )
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Transform.rotate(
-                            angle: -.07,
-                            child: DecoratedBox(
-                              decoration: Sticker.box(
-                                color: NaviColors.gold,
-                                radius: 16,
-                                depth: 0,
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                child: Text(
-                                  'NEW!',
-                                  style: NaviText.display(20),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Flexible(
-                            child: Text(
-                              'Added to your wardrobe',
-                              style: NaviText.body(17, weight: FontWeight.w800),
-                            ),
-                          ),
-                        ],
-                      ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: _multi ? 342 : 350,
+                child: _multi ? _multiSummary() : _singleSummary(),
               ),
             ),
           ),
@@ -674,16 +620,299 @@ class _PetPackRevealState extends State<PetPackReveal>
     );
   }
 
+  Widget _singleSummary() => Center(
+    child: StickerCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Transform.rotate(
+            angle: -.07,
+            child: DecoratedBox(
+              decoration: Sticker.box(
+                color: NaviColors.gold,
+                radius: 16,
+                depth: 0,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                child: Text('NEW!', style: NaviText.display(20)),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              'Added to your wardrobe',
+              style: NaviText.body(17, weight: FontWeight.w800),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _multiSummary() {
+    final count = _rewards.length;
+    final dupes = _dupes.length;
+    final rarity = _rarest.item.rarity;
+    final refund = widget.opening.totalRefund;
+    return StickerCard(
+      padding: const EdgeInsets.fromLTRB(19, 15, 19, 17),
+      child: Column(
+        children: [
+          Text(
+            '$count packs opened',
+            textAlign: TextAlign.center,
+            style: NaviText.display(20, height: 1.2),
+          ),
+          const SizedBox(height: 9),
+          _summaryChip(
+            '${rarity.name.toUpperCase()} best pull',
+            background: rarityGlow(rarity),
+          ),
+          const SizedBox(height: 9),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _summaryChip('${count - dupes} new', color: _summaryGreen),
+              _summaryChip(
+                '$dupes ${dupes == 1 ? 'duplicate' : 'duplicates'}',
+                color: _summaryMuted,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.arrow_forward_rounded,
+                  color: NaviColors.ink,
+                  size: 30,
+                  semanticLabel: 'Refund total',
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '+$refund gems',
+                  style: NaviText.display(30, height: 34 / 30),
+                ),
+                const SizedBox(width: 8),
+                const GemIcon(size: 30),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _summaryChip(
+    String text, {
+    Color background = NaviColors.white,
+    Color color = NaviColors.ink,
+  }) => DecoratedBox(
+    decoration: Sticker.box(
+      color: background,
+      radius: 14,
+      depth: 0,
+      borderWidth: 2,
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: NaviText.display(14, color: color, height: 16 / 14),
+      ),
+    ),
+  );
+
+  List<Widget> _duplicateEnding(double t) {
+    final labelProgress = _progress(t, 60, 64, Curves.ease);
+    final captionProgress = _progress(t, 65, 69, Curves.ease);
+    final refund = '+${_rarest.refund} gems';
+    return [
+      if (labelProgress > 0)
+        Positioned(
+          left: 20,
+          right: 20,
+          top: 300,
+          child: Opacity(
+            opacity: labelProgress,
+            child: Transform.translate(
+              offset: Offset(
+                0,
+                _keys(t, [(60, 30), (64, 0), (67, -14), (80, -40)]),
+              ),
+              child: Transform.scale(
+                scale: _keys(t, [(60, .8), (64, 1.1), (67, 1)]),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: StickerCard(
+                    color: NaviColors.gold,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 21,
+                      vertical: 9,
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          refund,
+                          style: NaviText.display(36, height: 42 / 36),
+                        ),
+                        const SizedBox(width: 8),
+                        const GemIcon(size: 32),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      if (captionProgress > 0) ...[
+        Positioned(
+          left: 20,
+          right: 20,
+          top: 450,
+          bottom: 200,
+          child: Opacity(
+            opacity: captionProgress,
+            child: Transform.translate(
+              offset: Offset(0, (1 - captionProgress) * 10),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.topCenter,
+                child: Text.rich(
+                  TextSpan(
+                    text: 'Duplicate! Converted to ',
+                    children: [
+                      TextSpan(
+                        text: refund,
+                        style: NaviText.display(
+                          20,
+                          color: const Color(0xFFFFD24A),
+                          height: 1.2,
+                        ),
+                      ),
+                    ],
+                  ),
+                  style: NaviText.display(
+                    20,
+                    weight: FontWeight.w600,
+                    color: NaviColors.paper,
+                    height: 1.2,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 20,
+          right: 20,
+          top: 520,
+          bottom: 0,
+          child: Opacity(
+            opacity: captionProgress,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.topCenter,
+              child: SizedBox(width: 350, child: _refundTable()),
+            ),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  Widget _refundTable() => StickerCard(
+    radius: 22,
+    padding: const EdgeInsets.fromLTRB(15, 15, 15, 17),
+    child: Column(
+      children: [
+        Text(
+          'Duplicates turn into gems',
+          textAlign: TextAlign.center,
+          style: NaviText.display(17, height: 20 / 17),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final rarity in PetRarity.values)
+              DecoratedBox(
+                decoration: Sticker.box(
+                  color: NaviColors.white,
+                  radius: 14,
+                  depth: 0,
+                  borderWidth: 2,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: rarityGlow(rarity),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: NaviColors.ink, width: 2),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          '${rarity.name[0].toUpperCase()}${rarity.name.substring(1)}',
+                          style: NaviText.body(
+                            13,
+                            weight: FontWeight.w800,
+                            height: 16 / 13,
+                            color: switch (rarity) {
+                              PetRarity.common => _summaryMuted,
+                              PetRarity.uncommon => _summaryGreen,
+                              PetRarity.rare => const Color(0xFF2F7FE0),
+                              PetRarity.epic => const Color(0xFF8A4DE0),
+                              PetRarity.legendary => const Color(0xFFC99400),
+                            },
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '+${rarity.duplicateRefund}',
+                        style: NaviText.display(14, height: 16 / 14),
+                      ),
+                      const SizedBox(width: 2),
+                      const GemIcon(size: 13),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+
   Widget _pack(double t) {
     final sealed = !_opened;
-    final drag = sealed ? _dragProgress : _progress(t, _ripStart, _ripEnd);
-    final drop = _progress(t, _dropStart, _dropEnd, Curves.easeIn);
-    final toss = _progress(t, _ripEnd, _ripEnd + 3.5, Curves.ease);
-    final idle = _idle.value * 100;
     final width = _packWidth;
     return Positioned(
       left: (390 - width) / 2,
-      top: _duplicate ? 160 : 220,
+      top: (_duplicate ? 318.5 : 403) - width * 1.25 / 2,
       child: GestureDetector(
         key: const ValueKey('pack-tear-swipe'),
         behavior: HitTestBehavior.opaque,
@@ -694,15 +923,21 @@ class _PetPackRevealState extends State<PetPackReveal>
         onHorizontalDragCancel: sealed ? _cancelDrag : null,
         child: Semantics(
           label: 'Fin Style Pack. Swipe to tear',
-          child: _TornPack(
-            width: width,
-            drag: drag,
-            drop: drop,
-            toss: toss,
-            quantity: _rewards.length,
-            idle: idle,
-            head: 1 - _progress(t, _ripEnd, _ripEnd + 1.2),
-            trail: 1 - _progress(t, _ripEnd, _ripEnd + 3),
+          child: RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _motion,
+              builder: (context, _) => _TornPack(
+                width: width,
+                drag: sealed ? _dragProgress : _progress(t, _ripStart, _ripEnd),
+                drop: _progress(t, _dropStart, _dropEnd, Curves.easeIn),
+                toss: _progress(t, _ripEnd, _ripEnd + 3.5, Curves.ease),
+                quantity: _rewards.length,
+                idle: _idle,
+                seam: _seam,
+                head: 1 - _progress(t, _ripEnd, _ripEnd + 1.2),
+                trail: 1 - _progress(t, _ripEnd, _ripEnd + 3),
+              ),
+            ),
           ),
         ),
       ),
@@ -823,6 +1058,7 @@ class _PetPackRevealState extends State<PetPackReveal>
         ? 39.5
         : 53.0;
     final fireworks = _progress(t, burstAt, burstAt + (_multi ? 9.5 : 21));
+    final openingHint = _keys(t, [(_ripStart, 1), (72, 1), (76, 0)]);
     return SizedBox(
       width: 390,
       height: 710,
@@ -841,23 +1077,43 @@ class _PetPackRevealState extends State<PetPackReveal>
           if (t < _dropEnd) _pack(t),
           if (!_opened)
             Positioned(
-              top: _duplicate ? 415 : 514,
-              left: 0,
-              right: 0,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.swipe_rounded,
-                    color: NaviColors.paper,
-                    size: 24,
+              top: _duplicate ? 455 : 552,
+              left: 20,
+              right: 20,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.swipe_rounded,
+                      color: NaviColors.paper,
+                      size: 24,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Swipe to tear',
+                      style: NaviText.display(18, color: NaviColors.paper),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else if (_multi && openingHint > 0)
+            Positioned(
+              top: 70,
+              left: 20,
+              right: 20,
+              child: Opacity(
+                opacity: openingHint,
+                child: Text(
+                  'Opening ${_rewards.length} packs…',
+                  textAlign: TextAlign.center,
+                  style: NaviText.display(
+                    16,
+                    weight: FontWeight.w600,
+                    color: const Color(0xFFCFE0FF),
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Swipe to tear',
-                    style: NaviText.display(18, color: NaviColors.paper),
-                  ),
-                ],
+                ),
               ),
             ),
           if (_big && fireworks > 0 && fireworks < 1)
@@ -868,12 +1124,13 @@ class _PetPackRevealState extends State<PetPackReveal>
                     _hero,
                     fireworks,
                     rarityGlow(_rarest.item.rarity),
+                    confetti: !_multi,
                   ),
                 ),
               ),
             ),
           if (_dupes.isNotEmpty) _gemFlights(t),
-          _summary(t),
+          if (_duplicate) ..._duplicateEnding(t) else _summary(t),
           if (flash > 0)
             Positioned.fill(
               child: IgnorePointer(
@@ -882,6 +1139,7 @@ class _PetPackRevealState extends State<PetPackReveal>
             ),
           Positioned(
             left: 8,
+            right: 139,
             top: 9,
             child: Row(
               children: [
@@ -891,9 +1149,15 @@ class _PetPackRevealState extends State<PetPackReveal>
                   icon: const BackButtonIcon(),
                   color: NaviColors.paper,
                 ),
-                Text(
-                  'Fin Style Pack',
-                  style: NaviText.display(18, color: NaviColors.paper),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Fin Style Pack',
+                      style: NaviText.display(18, color: NaviColors.paper),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -944,7 +1208,7 @@ class _PetPackRevealState extends State<PetPackReveal>
     backgroundColor: _revealBackground,
     body: SafeArea(
       child: AnimatedBuilder(
-        animation: _animation,
+        animation: _timeline,
         builder: (context, _) {
           final t = _opened ? _timeline.value * 100 : 0.0;
           final done = t >= _done - .001;
@@ -1008,7 +1272,14 @@ class _PetPackRevealState extends State<PetPackReveal>
 }
 
 class _RewardCard extends StatelessWidget {
-  const _RewardCard({this.cardKey, this.reward, required this.rim, this.holo});
+  const _RewardCard({
+    this.cardKey,
+    this.reward,
+    required this.size,
+    required this.compact,
+    required this.rim,
+    this.holo,
+  });
 
   final PackReward? reward;
 
@@ -1017,21 +1288,21 @@ class _RewardCard extends StatelessWidget {
   final double rim;
   final double? holo;
 
-  static const width = 216.0;
-  static const height = 298.0;
+  final Size size;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final item = reward?.item;
     // Face-down cards glow neutral white so the rarity is not spoiled.
     final rarity = item == null ? _backBorder : rarityGlow(item.rarity);
-    final borderRadius = BorderRadius.circular(22);
+    final borderRadius = BorderRadius.circular(compact ? 12 : 22);
     return Container(
       key: cardKey,
-      width: width,
-      height: height,
+      width: size.width,
+      height: size.height,
       decoration: BoxDecoration(
-        border: Border.all(color: rarity, width: 4),
+        border: Border.all(color: rarity, width: compact ? 3 : 4),
         borderRadius: borderRadius,
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -1061,23 +1332,26 @@ class _RewardCard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   CustomPaint(
-                    size: const Size.square(80),
+                    size: Size.square(compact ? 34 : 80),
                     painter: const _CardFin(),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'NAVIPET',
-                    style: NaviText.display(
-                      15,
-                      color: const Color(0xFFDCE8FF),
-                    ).copyWith(letterSpacing: 2),
+                  SizedBox(height: compact ? 4 : 8),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'NAVIPET',
+                      style: NaviText.display(
+                        compact ? 8 : 15,
+                        color: const Color(0xFFDCE8FF),
+                      ).copyWith(letterSpacing: 2),
+                    ),
                   ),
                 ],
               ),
             )
           else
             Padding(
-              padding: const EdgeInsets.all(10),
+              padding: EdgeInsets.all(compact ? 6 : 10),
               child: Column(
                 children: [
                   Expanded(child: PetItemArt(item: item)),
@@ -1085,10 +1359,13 @@ class _RewardCard extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: Text(
                       item.name,
-                      style: NaviText.display(22, weight: FontWeight.w600),
+                      style: NaviText.display(
+                        compact ? 11 : 22,
+                        weight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  SizedBox(height: compact ? 3 : 6),
                   DecoratedBox(
                     decoration: BoxDecoration(
                       color: rarity,
@@ -1096,13 +1373,16 @@ class _RewardCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(99),
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 3,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 7 : 12,
+                        vertical: compact ? 1 : 3,
                       ),
-                      child: Text(
-                        item.rarity.name.toUpperCase(),
-                        style: NaviText.display(13),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          item.rarity.name.toUpperCase(),
+                          style: NaviText.display(compact ? 8.5 : 13),
+                        ),
                       ),
                     ),
                   ),
