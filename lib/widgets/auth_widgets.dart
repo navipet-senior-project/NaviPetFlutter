@@ -16,18 +16,15 @@ Widget authBackButton(VoidCallback? onPressed) => Center(
   ),
 );
 
-PreferredSizeWidget authAppBar({VoidCallback? onBack, String? title}) =>
-    AppBar(
-      backgroundColor: NaviColors.shallows,
-      surfaceTintColor: NaviColors.shallows,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      centerTitle: true,
-      title: title == null
-          ? null
-          : Text(title, style: NaviText.display(22)),
-      leading: authBackButton(onBack),
-    );
+PreferredSizeWidget authAppBar({VoidCallback? onBack, String? title}) => AppBar(
+  backgroundColor: NaviColors.shallows,
+  surfaceTintColor: NaviColors.shallows,
+  elevation: 0,
+  scrolledUnderElevation: 0,
+  centerTitle: true,
+  title: title == null ? null : Text(title, style: NaviText.display(22)),
+  leading: authBackButton(onBack),
+);
 
 /// Fredoka 600 label that sits above an input.
 class AuthLabel extends StatelessWidget {
@@ -184,7 +181,7 @@ class AuthBanner extends StatelessWidget {
     width: double.infinity,
     padding: const EdgeInsets.all(12),
     decoration: Sticker.box(
-      color: isError ? const Color(0xFFFFE0D6) : NaviColors.swatchMint,
+      color: isError ? NaviColors.swatchCoral : NaviColors.swatchMint,
       radius: 16,
       depth: 0,
     ),

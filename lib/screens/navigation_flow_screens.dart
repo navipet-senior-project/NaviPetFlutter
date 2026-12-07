@@ -5,8 +5,8 @@ import '../data/navigation_models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/sticker.dart';
 
-const _navy = Color(0xFF001A3D);
-const _yellow = Color(0xFFFFCB05);
+const _navy = NaviColors.ink;
+const _yellow = NaviColors.gold;
 
 class OutdoorNavigationScreen extends StatelessWidget {
   const OutdoorNavigationScreen({super.key});

@@ -198,32 +198,6 @@ class _GemPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Gem pill: gem icon + amount.
-class GemPill extends StatelessWidget {
-  const GemPill({super.key, required this.amount, this.prefix = ''});
-
-  final int amount;
-  final String prefix;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: '$prefix$amount gems',
-      excludeSemantics: true,
-      child: StickerPill(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const GemIcon(),
-            const SizedBox(width: 5),
-            Text('$prefix$amount'),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// White speech bubble with an ink outline, pointing left at the shark.
 class SharkBubble extends StatelessWidget {
   const SharkBubble({super.key, required this.text, this.fontSize = 14});

@@ -19,14 +19,6 @@ import 'pet_pack_reveal.dart';
 
 enum PetCollectionPage { store, packs, wardrobe }
 
-Color _rarityColor(PetRarity rarity) => switch (rarity) {
-  PetRarity.common => NaviColors.white,
-  PetRarity.uncommon => const Color(0xFF62E88B),
-  PetRarity.rare => const Color(0xFF55A8FF),
-  PetRarity.epic => const Color(0xFFB478FF),
-  PetRarity.legendary => const Color(0xFFFFD24A),
-};
-
 /// Rarity-coloured chip with ink outline and ink text.
 class _RarityChip extends StatelessWidget {
   const _RarityChip(this.rarity, {this.label});
@@ -38,7 +30,7 @@ class _RarityChip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
     decoration: Sticker.box(
-      color: _rarityColor(rarity),
+      color: rarityGlow(rarity),
       radius: 12,
       depth: 0,
       borderWidth: 2,

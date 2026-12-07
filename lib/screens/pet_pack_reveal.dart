@@ -12,7 +12,7 @@ import '../widgets/sticker.dart';
 const _backBorder = Color(0xB3FFFFFF);
 
 Color rarityGlow(PetRarity rarity) => switch (rarity) {
-  PetRarity.common => Colors.white,
+  PetRarity.common => NaviColors.white,
   PetRarity.uncommon => const Color(0xFF62E88B),
   PetRarity.rare => const Color(0xFF55A8FF),
   PetRarity.epic => const Color(0xFFB478FF),
@@ -104,16 +104,20 @@ class _PetPackRevealState extends State<PetPackReveal>
     _seq.addListener(_heavyOnRarest);
     // The purchase snackbar must not sit on top of the tear screen.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      if (mounted) ScaffoldMessenger.of(context).clearSnackBars();
     });
   }
 
   void _heavyOnRarest() {
+    if (_seq.value * _total >= _rarestStart + _rarestMs * .5) _fireHeavy();
+  }
+
+  /// Heavy haptic once per opening for an epic/legendary reveal, whichever
+  /// path reveals it (timeline, Skip, or reduced motion).
+  void _fireHeavy() {
     if (_heavyFired || !_big) return;
-    if (_seq.value * _total >= _rarestStart + _rarestMs * .5) {
-      _heavyFired = true;
-      HapticFeedback.heavyImpact();
-    }
+    _heavyFired = true;
+    HapticFeedback.heavyImpact();
   }
 
   @override
@@ -180,11 +184,12 @@ class _PetPackRevealState extends State<PetPackReveal>
 
   Future<void> _flip() async {
     if (_phase != _RevealPhase.ready) return;
+    HapticFeedback.lightImpact();
     if (MediaQuery.disableAnimationsOf(context)) {
+      _fireHeavy();
       setState(() => _phase = _RevealPhase.revealed);
       return;
     }
-    HapticFeedback.lightImpact();
     _seq.duration = Duration(milliseconds: _total);
     setState(() => _phase = _RevealPhase.flipping);
     try {
@@ -197,6 +202,7 @@ class _PetPackRevealState extends State<PetPackReveal>
 
   void _skip() {
     _seq.stop();
+    _fireHeavy();
     setState(() => _phase = _RevealPhase.revealed);
   }
 

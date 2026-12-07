@@ -26,7 +26,7 @@ const _stairsColor = Color(0xFFBD6C76);
 const _elevatorColor = Color(0xFF55958C);
 const _restroomColor = Color(0xFF8D83AA);
 const _verifiedGreen = Color(0xFF0B6B3A);
-const _verifiedBg = Color(0xFFD9F2E6);
+const _verifiedBg = NaviColors.swatchMint;
 
 /// VEC room picker: corridor plans traced from the MultiSet scans as the Unity
 /// building scene places them, with door pins from the Unity export.
@@ -490,8 +490,8 @@ class _IndoorBuildingMapScreenState extends State<IndoorBuildingMapScreen> {
           ? const EdgeInsets.fromLTRB(8, 12, 8, 8)
           : const EdgeInsets.all(8),
       decoration: _expanded
-          ? const BoxDecoration(color: Colors.white)
-          : Sticker.box(color: Colors.white, radius: 24, depth: 4),
+          ? const BoxDecoration(color: NaviColors.white)
+          : Sticker.box(color: NaviColors.white, radius: 24, depth: 4),
       child: LayoutBuilder(
         builder: (context, constraints) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1049,7 +1049,7 @@ class _FloorPlanPainter extends CustomPainter {
     for (final hall in geometry.halls) {
       canvas.drawRect(_rect(hall), outline);
     }
-    final fill = Paint()..color = Colors.white;
+    final fill = Paint()..color = NaviColors.white;
     for (final hall in geometry.halls) {
       canvas.drawRect(_rect(hall), fill);
     }
@@ -1115,7 +1115,7 @@ class _FloorPlanPainter extends CustomPainter {
         label,
         westAccess ? c + const Offset(1.15 * _pxPerMetre, 0) : c,
         (westAccess ? .9 : .6) * m,
-        westAccess ? _slate : Colors.white,
+        westAccess ? _slate : NaviColors.white,
         FontWeight.w800,
         alignStart: westAccess,
       );
@@ -1267,7 +1267,7 @@ class _RoomChip extends StatelessWidget {
     final (Color background, Color foreground) = pinned
         ? selected
               ? (NaviColors.gold, _ink)
-              : (Colors.white, _ink)
+              : (NaviColors.white, _ink)
         : selected
         ? (NaviColors.gold, _ink)
         : (NaviColors.paper, NaviColors.muted);
