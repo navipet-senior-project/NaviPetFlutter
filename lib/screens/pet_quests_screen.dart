@@ -8,6 +8,7 @@ import '../data/pet_economy_preview.dart';
 import '../data/course_class.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pet_section_navigation.dart';
+import '../widgets/sticker.dart';
 import '../widgets/bottom_nav_bar.dart';
 
 class PetQuestsScreen extends StatefulWidget {
@@ -51,7 +52,7 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
     final done = tasks.where((task) => task.done).length;
 
     return Scaffold(
-      backgroundColor: AppColors.screenBg,
+      backgroundColor: NaviColors.shallows,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -81,14 +82,15 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
                       const SizedBox(height: 12),
                   itemBuilder: (context, index) {
                     if (index == tasks.length) {
-                      return const Padding(
-                        padding: EdgeInsets.only(top: 2, bottom: 4),
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 2, bottom: 4),
                         child: Text(
                           'Quests come from your saved classes. A campus check-in is not proof of class attendance.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: AppColors.muted,
-                            fontSize: 12,
+                          style: NaviText.body(
+                            12,
+                            weight: FontWeight.w600,
+                            color: NaviColors.muted,
                           ),
                         ),
                       );
@@ -113,38 +115,15 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
     );
   }
 
-  Widget _summary({required int done, required int total}) => Container(
+  Widget _summary({required int done, required int total}) => StickerCard(
+    color: NaviColors.swatchSun,
     padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: AppColors.accentSoft,
-      border: Border.all(color: AppColors.petInk, width: 2),
-      borderRadius: BorderRadius.circular(20),
-    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '$done of $total quests done',
-          style: const TextStyle(
-            color: AppColors.petInk,
-            fontSize: 17,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
+        Text('$done of $total quests done', style: NaviText.display(20)),
         const SizedBox(height: 8),
-        Semantics(
-          label: 'Quests done today',
-          value: '$done of $total',
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: done / total,
-              minHeight: 12,
-              color: AppColors.yellow,
-              backgroundColor: Colors.white,
-            ),
-          ),
-        ),
+        XpBar(value: done / total, height: 16, label: 'Quests done today'),
       ],
     ),
   );
@@ -172,19 +151,10 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
         : task.kind == 'attend'
         ? 'Check in'
         : 'Claim';
-    final background = task.done ? const Color(0xFFEEF8F2) : Colors.white;
-    final titleColor = task.done ? const Color(0xFF0F5C34) : AppColors.petInk;
-
-    return Container(
+    return StickerCard(
+      color: task.done ? NaviColors.swatchMint : NaviColors.paper,
+      depth: task.done ? 3 : 5,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: background,
-        border: Border.all(
-          color: task.done ? const Color(0xFFBFE3CF) : AppColors.cardBorder,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: task.done ? null : AppShadows.soft,
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -202,11 +172,7 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
                     children: [
                       Text(
                         task.label,
-                        style: TextStyle(
-                          color: titleColor,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: NaviText.display(17, weight: FontWeight.w600),
                       ),
                       const SizedBox(height: 3),
                       Text(
@@ -217,9 +183,10 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
                             : '${task.course.courseCode} · ${task.course.courseName}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.muted,
-                          fontSize: 13,
+                        style: NaviText.body(
+                          13,
+                          weight: FontWeight.w600,
+                          color: NaviColors.muted,
                         ),
                       ),
                     ],
@@ -234,7 +201,11 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
               running
                   ? 'Online session: ${_duration(state.onlineSessionDuration(task.course.id))} / ${_duration(state.onlineSessionRequirement(task.course))} required'
                   : 'Start during class hours and attend for at least 30 minutes.',
-              style: const TextStyle(color: AppColors.muted, fontSize: 12),
+              style: NaviText.body(
+                12,
+                weight: FontWeight.w600,
+                color: NaviColors.muted,
+              ),
             ),
           ],
           if (error != null) ...[
@@ -256,14 +227,11 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
                 ),
                 const SizedBox(height: 8),
                 if (task.done)
-                  const Align(
+                  Align(
                     alignment: Alignment.centerRight,
                     child: Text(
                       'Reward received',
-                      style: TextStyle(
-                        color: Color(0xFF0F5C34),
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: NaviText.display(15, weight: FontWeight.w600),
                     ),
                   )
                 else
@@ -282,12 +250,9 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
                 _rewardChip(task.reward, received: task.done),
                 const Spacer(),
                 if (task.done)
-                  const Text(
+                  Text(
                     'Reward received',
-                    style: TextStyle(
-                      color: Color(0xFF0F5C34),
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: NaviText.display(15, weight: FontWeight.w600),
                   )
                 else
                   _actionButton(
@@ -307,25 +272,27 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
   Widget _taskIcon(DailyClassTask task) {
     final done = task.done;
     final color = done
-        ? AppColors.green
+        ? NaviColors.kelp
         : task.kind == 'attend_online'
-        ? const Color(0xFFE6F0FD)
-        : AppColors.accentSoft;
+        ? NaviColors.swatchBlue
+        : NaviColors.swatchSun;
     return Container(
       width: 44,
       height: 44,
-      decoration: BoxDecoration(
+      decoration: Sticker.box(
         color: color,
-        borderRadius: BorderRadius.circular(12),
+        radius: 14,
+        depth: 0,
+        borderWidth: 2.5,
       ),
       alignment: Alignment.center,
       child: Icon(
         done
-            ? Icons.check
+            ? Icons.check_rounded
             : task.kind == 'attend_online'
-            ? Icons.laptop_outlined
-            : Icons.location_on_outlined,
-        color: done ? Colors.white : AppColors.petInk,
+            ? Icons.laptop_rounded
+            : Icons.location_on_rounded,
+        color: NaviColors.ink,
         size: 24,
       ),
     );
@@ -338,20 +305,20 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
   }) => Container(
     height: largeText ? 48 : 36,
     padding: const EdgeInsets.symmetric(horizontal: 12),
-    decoration: BoxDecoration(
-      color: received ? Colors.white : AppColors.accentSoft,
-      borderRadius: BorderRadius.circular(12),
+    decoration: Sticker.box(
+      color: received ? NaviColors.white : NaviColors.swatchSun,
+      radius: 18,
+      depth: 0,
+      borderWidth: 2.5,
     ),
     child: Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.diamond, size: largeText ? 20 : 16, color: AppColors.blue),
+        GemIcon(size: largeText ? 22 : 18),
         const SizedBox(width: 5),
         Text(
           dailyTaskRewardLabel(amount, received: received),
-          style: const TextStyle(
-            color: AppColors.yellowInk,
-            fontWeight: FontWeight.w800,
-          ),
+          style: NaviText.display(15),
         ),
       ],
     ),
@@ -364,44 +331,53 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
     required VoidCallback onClaim,
     required bool largeText,
   }) => SizedBox(
-    height: largeText ? 64 : 48,
+    key: ValueKey('quest-action-${task.course.id}-${task.kind}'),
     width: largeText ? double.infinity : null,
-    child: FilledButton(
-      key: ValueKey('quest-action-${task.course.id}-${task.kind}'),
-      onPressed: claiming ? null : onClaim,
-      style: FilledButton.styleFrom(
-        backgroundColor: AppColors.yellow,
-        foregroundColor: AppColors.petInk,
-        disabledBackgroundColor: const Color(0xFFF2F4F7),
-        disabledForegroundColor: AppColors.muted,
-        side: const BorderSide(color: AppColors.petInk, width: 2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-      child: claiming
-          ? const SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : Text(label, style: const TextStyle(fontWeight: FontWeight.w900)),
-    ),
+    child: claiming
+        ? SizedBox(
+            height: largeText ? 64 : 48,
+            child: Center(
+              child: SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: NaviColors.ink,
+                ),
+              ),
+            ),
+          )
+        : StickerButton(
+            label: label,
+            onPressed: onClaim,
+            height: largeText ? 64 : 48,
+            fontSize: 17,
+            radius: 16,
+            expand: largeText,
+          ),
   );
 
   Widget _inlineError(String message, {VoidCallback? onRetry}) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-    decoration: BoxDecoration(
-      color: const Color(0xFFFEF3F2),
-      borderRadius: BorderRadius.circular(10),
+    decoration: Sticker.box(
+      color: NaviColors.swatchCoral,
+      radius: 14,
+      depth: 0,
+      borderWidth: 2.5,
     ),
     child: Row(
       children: [
         Expanded(
           child: Text(
             message,
-            style: const TextStyle(color: AppColors.danger, fontSize: 12),
+            style: NaviText.body(12, color: NaviColors.danger),
           ),
         ),
         if (onRetry != null)
-          TextButton(onPressed: onRetry, child: const Text('Retry')),
+          TextButton(
+            onPressed: onRetry,
+            style: TextButton.styleFrom(foregroundColor: NaviColors.ink),
+            child: const Text('Retry'),
+          ),
       ],
     ),
   );
@@ -414,14 +390,10 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
         children: [
           Image.asset('assets/images/pet_shark.png', height: 116),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'No quests yet. Your class quests will appear here.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: AppColors.petInk,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
+            style: NaviText.display(19, weight: FontWeight.w600),
           ),
         ],
       ),
@@ -435,20 +407,23 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(
-            Icons.cloud_off_outlined,
+            Icons.cloud_off_rounded,
             size: 42,
-            color: AppColors.danger,
+            color: NaviColors.danger,
           ),
           const SizedBox(height: 12),
           Text(
             _errors['refresh'] ?? "Couldn't load today's quests. $error",
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.danger),
+            style: NaviText.body(14, color: NaviColors.danger),
           ),
           const SizedBox(height: 8),
-          FilledButton(
+          StickerButton(
+            label: 'Retry',
             onPressed: () => _refresh(state),
-            child: const Text('Retry'),
+            height: 48,
+            fontSize: 17,
+            expand: false,
           ),
         ],
       ),
@@ -511,7 +486,11 @@ class _PetQuestsScreenState extends State<PetQuestsScreen> {
       context: context,
       showDragHandle: true,
       useSafeArea: true,
-      backgroundColor: Colors.white,
+      backgroundColor: NaviColors.paper,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        side: BorderSide(color: NaviColors.ink, width: Sticker.border),
+      ),
       builder: (sheetContext) => _QuestDetails(task: task),
     );
   }
@@ -535,30 +514,31 @@ class _QuestDetails extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          task.course.courseCode,
-          style: const TextStyle(
-            color: AppColors.petInk,
-            fontSize: 22,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        Text(task.course.courseName),
+        Text(task.course.courseCode, style: NaviText.display(24)),
+        Text(task.course.courseName, style: NaviText.body(15)),
         const SizedBox(height: 16),
-        Text(task.label),
+        Text(task.label, style: NaviText.body(15)),
         const SizedBox(height: 8),
-        Text('${task.course.timeRangeLabel} · ${task.course.locationLabel}'),
+        Text(
+          '${task.course.timeRangeLabel} · ${task.course.locationLabel}',
+          style: NaviText.body(15, weight: FontWeight.w600),
+        ),
         const SizedBox(height: 8),
         Text(
           previewPetEconomy && !task.done
               ? 'Planned reward: $plannedDailyTaskReward gems'
               : 'Reward: ${task.reward} gems${task.done ? ' · received' : ''}',
+          style: NaviText.body(15),
         ),
         if (task.kind == 'attend') ...[
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'A campus check-in is not proof of class attendance. Location and schedule checks only verify this NaviPet quest.',
-            style: TextStyle(color: AppColors.muted, fontSize: 12),
+            style: NaviText.body(
+              12,
+              weight: FontWeight.w600,
+              color: NaviColors.muted,
+            ),
           ),
         ],
       ],
