@@ -70,8 +70,7 @@ Path _packSeam(Size size) {
   return path;
 }
 
-// Extract a polyline prefix by x so the clip boundary and drag head stay
-// together even when the adjacent seam segments have different lengths.
+// Locate the moving tear head by x along the jagged seam.
 double _seamDistance(ui.PathMetric seam, double x) {
   var left = 0.0;
   var right = seam.length;
@@ -94,6 +93,7 @@ class _TornPack extends StatelessWidget {
     required this.toss,
     required this.quantity,
     required this.idle,
+    required this.seam,
     required this.head,
     required this.trail,
   });
@@ -103,7 +103,8 @@ class _TornPack extends StatelessWidget {
   final double drop;
   final double toss;
   final int quantity;
-  final double idle;
+  final Animation<double> idle;
+  final ui.PathMetric seam;
   final double head;
   final double trail;
 
@@ -111,62 +112,29 @@ class _TornPack extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = Size(width, width * 1.25);
     final tear = drag.clamp(0.0, 1.0);
-    final seam = _packSeam(size).computeMetrics().single;
-    final clipX =
-        ui.lerpDouble(_seamPoints.first.dx, _seamPoints.last.dx, tear)! * width;
-    final split = tear == 1 ? width : clipX;
-    final tip = tear == 1 ? seam.length : _seamDistance(seam, clipX);
+    final tip = tear == 0
+        ? 0.0
+        : tear == 1
+        ? seam.length
+        : _seamDistance(
+            seam,
+            ui.lerpDouble(_seamPoints.first.dx, _seamPoints.last.dx, tear)! *
+                width,
+          );
     final shake = math.sin(tear * math.pi);
-    const pivot = Alignment(.822, -.192);
     final idleWeight = 1 - _progress(tear, 0, .25, Curves.easeOut);
-    final sway =
-        _keys(idle, [(0, -8), (30, 8), (60, -6), (85, 5), (100, 0)]) *
-        idleWeight;
-    final tilt =
-        _keys(idle, [(0, 3), (30, -3), (60, 2), (85, -2), (100, 0)]) *
-        idleWeight;
-    final lift =
-        _keys(idle, [(0, 0), (30, -8), (60, 0), (85, -5), (100, 0)]) *
-        idleWeight;
-    Widget sealed = Image.asset(
-      _sealedPack,
-      fit: BoxFit.contain,
-      excludeFromSemantics: true,
-    );
-    if (idleWeight > 0 && idle < 75) {
-      final sweep = ui.lerpDouble(-3.4, 3.4, idle / 75)!;
-      sealed = ShaderMask(
-        blendMode: BlendMode.srcATop,
-        shaderCallback: (rect) => LinearGradient(
-          begin: Alignment(sweep - 1, -.4),
-          end: Alignment(sweep + 1, .4),
-          colors: [
-            Colors.transparent,
-            Colors.white.withValues(alpha: .5 * idleWeight),
-            Colors.transparent,
-          ],
-          stops: const [.4, .5, .6],
-        ).createShader(rect),
-        child: sealed,
-      );
-    }
+    // The parts and sealed art have different edge shading. Blend the whole
+    // sealed image out at the start of the pull to keep the transition smooth.
+    final sealedOpacity = 1 - _progress(tear, 0, .1);
     return SizedBox.fromSize(
       size: size,
-      child: Transform(
-        alignment: Alignment.center,
-        transform: Matrix4.identity()
-          ..setEntry(3, 2, 1 / 900)
-          ..translateByDouble(3 * shake, lift, 0, 1)
-          ..rotateY(sway * math.pi / 180)
-          ..rotateX(tilt * math.pi / 180)
-          ..rotateZ(.8 * math.pi / 180 * shake),
+      child: AnimatedBuilder(
+        animation: idle,
         child: Stack(
           fit: StackFit.expand,
           clipBehavior: Clip.none,
           children: [
-            if (tear == 0)
-              sealed
-            else ...[
+            if (tear > 0)
               Transform.translate(
                 offset: Offset(0, 680 * drop),
                 child: Transform.rotate(
@@ -175,44 +143,51 @@ class _TornPack extends StatelessWidget {
                     fit: StackFit.expand,
                     clipBehavior: Clip.none,
                     children: [
-                      ClipRect(
-                        clipper: _TearClip(split, before: true),
-                        child: Image.asset(
-                          _bodyPack,
-                          excludeFromSemantics: true,
-                        ),
-                      ),
-                      if (tear == 1 && quantity > 1) _badge(),
+                      Image.asset(_bodyPack, excludeFromSemantics: true),
+                      if (drop > 0 && quantity > 1) _badge(),
                     ],
                   ),
                 ),
               ),
-              if (toss < 1)
-                ClipRect(
-                  clipper: tear < 1 ? _TearClip(split, before: true) : null,
-                  clipBehavior: tear < 1 ? Clip.hardEdge : Clip.none,
-                  child: Opacity(
-                    opacity: 1 - toss,
-                    child: Transform.translate(
-                      offset: Offset(190 * toss, -380 * toss),
-                      child: Transform.rotate(
-                        angle: (9 * tear + 46 * toss) * math.pi / 180,
-                        alignment: pivot,
-                        child: Image.asset(
-                          _stripPack,
-                          excludeFromSemantics: true,
-                        ),
-                      ),
-                    ),
+            if (tear > 0 && toss < 1)
+              Opacity(
+                opacity: 1 - toss,
+                child: Transform.translate(
+                  offset: Offset(190 * toss, -380 * toss),
+                  child: Transform.rotate(
+                    angle: (9 * tear + 46 * toss) * math.pi / 180,
+                    alignment: const Alignment(.822, -.192),
+                    child: Image.asset(_stripPack, excludeFromSemantics: true),
                   ),
                 ),
-              if (tear < 1)
-                ClipRect(
-                  clipper: _TearClip(split, before: false),
-                  child: sealed,
+              ),
+            if (sealedOpacity > 0)
+              Opacity(
+                opacity: sealedOpacity,
+                child: AnimatedBuilder(
+                  animation: idle,
+                  child: Image.asset(_sealedPack, excludeFromSemantics: true),
+                  builder: (context, child) {
+                    if (idle.value >= .75) return child!;
+                    final sweep = ui.lerpDouble(-3.4, 3.4, idle.value / .75)!;
+                    return ShaderMask(
+                      blendMode: BlendMode.srcATop,
+                      shaderCallback: (rect) => LinearGradient(
+                        begin: Alignment(sweep - 1, -.4),
+                        end: Alignment(sweep + 1, .4),
+                        colors: [
+                          Colors.transparent,
+                          Colors.white.withValues(alpha: .5 * idleWeight),
+                          Colors.transparent,
+                        ],
+                        stops: const [.4, .5, .6],
+                      ).createShader(rect),
+                      child: child,
+                    );
+                  },
                 ),
-            ],
-            if (tear < 1 && quantity > 1) _badge(),
+              ),
+            if (drop == 0 && quantity > 1) _badge(),
             IgnorePointer(
               child: Transform.translate(
                 offset: Offset(0, 680 * drop),
@@ -226,13 +201,47 @@ class _TornPack extends StatelessWidget {
             ),
           ],
         ),
+        builder: (context, child) {
+          final phase = idle.value * 100;
+          final sway = _keys(phase, [
+            (0, -8),
+            (30, 8),
+            (60, -6),
+            (85, 5),
+            (100, -8),
+          ]);
+          final tilt = _keys(phase, [
+            (0, 3),
+            (30, -3),
+            (60, 2),
+            (85, -2),
+            (100, 3),
+          ]);
+          final lift = _keys(phase, [
+            (0, 0),
+            (30, -8),
+            (60, 0),
+            (85, -5),
+            (100, 0),
+          ]);
+          return Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.identity()
+              ..setEntry(3, 2, 1 / 900)
+              ..translateByDouble(3 * shake, lift * idleWeight, 0, 1)
+              ..rotateY(sway * idleWeight * math.pi / 180)
+              ..rotateX(tilt * idleWeight * math.pi / 180)
+              ..rotateZ(.8 * math.pi / 180 * shake),
+            child: child,
+          );
+        },
       ),
     );
   }
 
   Widget _badge() => Positioned(
     right: -10,
-    top: 78,
+    top: 32.5,
     child: Transform.rotate(
       angle: .14,
       child: Container(
@@ -240,25 +249,14 @@ class _TornPack extends StatelessWidget {
         height: 58,
         alignment: Alignment.center,
         decoration: Sticker.box(color: NaviColors.gold, radius: 29, depth: 4),
-        child: Text('×$quantity', style: NaviText.display(24)),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text('×$quantity', style: NaviText.display(24)),
+        ),
       ),
     ),
   );
-}
-
-class _TearClip extends CustomClipper<Rect> {
-  const _TearClip(this.x, {required this.before});
-
-  final double x;
-  final bool before;
-
-  @override
-  Rect getClip(Size size) =>
-      Rect.fromLTRB(before ? 0 : x, 0, before ? x : size.width, size.height);
-
-  @override
-  bool shouldReclip(_TearClip oldClipper) =>
-      x != oldClipper.x || before != oldClipper.before;
 }
 
 class _TearLine extends CustomPainter {
@@ -532,11 +530,18 @@ class _CardCrack extends CustomPainter {
 }
 
 class _BurstParticles extends CustomPainter {
-  const _BurstParticles(this.center, this.progress, this.color);
+  const _BurstParticles(
+    this.center,
+    this.progress,
+    this.color, {
+    required this.confetti,
+  });
 
   final Offset center;
   final double progress;
   final Color color;
+
+  final bool confetti;
 
   static const _confetti = [
     Offset(117, -17),
@@ -557,6 +562,17 @@ class _BurstParticles extends CustomPainter {
     Offset(117, -62),
   ];
 
+  static const _sparkles = [
+    Offset(130, 0),
+    Offset(91, 120),
+    Offset(0, 170),
+    Offset(-91, 120),
+    Offset(-130, 0),
+    Offset(-91, -120),
+    Offset(0, -170),
+    Offset(91, -120),
+  ];
+
   @override
   void paint(Canvas canvas, Size size) {
     final colors = [
@@ -567,7 +583,7 @@ class _BurstParticles extends CustomPainter {
     ];
     final launch = Curves.easeOut.transform(progress);
     final alpha = 1 - _progress(progress, .8, 1);
-    for (var i = 0; i < _confetti.length; i++) {
+    for (var i = 0; confetti && i < _confetti.length; i++) {
       final point =
           center + _confetti[i] * launch + Offset(0, 130 * progress * progress);
       final edge =
@@ -592,14 +608,26 @@ class _BurstParticles extends CustomPainter {
       );
       canvas.restore();
     }
+    const sparklePeak = (66 - 63.5) / (73 - 63.5);
     final spark = _progress(progress, 0, .8);
-    final twinkle = math.sin(spark * math.pi);
-    for (var i = 0; i < 8; i++) {
+    final twinkle = confetti
+        ? math.sin(spark * math.pi)
+        : _keys(progress, [(0, 0), (sparklePeak, 1), (1, 0)]);
+    final spread = _keys(progress, [(0, 0), (sparklePeak, .6), (1, 1)]);
+    final arm =
+        7 *
+        (confetti
+            ? .3 + .7 * twinkle
+            : _keys(progress, [(0, .3), (sparklePeak, 1), (1, .4)]));
+    for (var i = 0; i < _sparkles.length; i++) {
       final angle = i * math.pi / 4;
       final point =
           center +
-          Offset(140 * math.cos(angle), 160 * math.sin(angle) - 10) * spark;
-      final arm = 7 * (.3 + .7 * twinkle);
+          (confetti
+              ? Offset(140 * math.cos(angle), 160 * math.sin(angle) - 10) *
+                    spark
+              : _sparkles[i] * spread -
+                    Offset(0, 24 * _progress(progress, sparklePeak, 1)));
       final waist = arm * .24;
       final star = Path()
         ..moveTo(point.dx, point.dy - arm)
@@ -622,7 +650,8 @@ class _BurstParticles extends CustomPainter {
   bool shouldRepaint(_BurstParticles oldDelegate) =>
       center != oldDelegate.center ||
       progress != oldDelegate.progress ||
-      color != oldDelegate.color;
+      color != oldDelegate.color ||
+      confetti != oldDelegate.confetti;
 }
 
 class _FlyingGem extends StatelessWidget {
