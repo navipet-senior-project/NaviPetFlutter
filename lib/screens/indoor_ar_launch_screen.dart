@@ -11,6 +11,8 @@ import '../data/indoor_ar_contract.dart';
 import '../data/indoor_ar_launcher.dart';
 import '../data/indoor_ar_token_gateway.dart';
 import '../data/indoor_floor_coverage.dart';
+import '../theme/app_theme.dart';
+import '../widgets/sticker.dart';
 
 /// Prepares a Unity AR session and handles its result.
 class IndoorArLaunchScreen extends StatefulWidget {
@@ -355,9 +357,16 @@ class _IndoorArLaunchScreenState extends State<IndoorArLaunchScreen>
   );
 
   Widget _scaffold() => Scaffold(
+    backgroundColor: NaviColors.shallows,
     appBar:
         _blocked || _rationale || _unavailable || _placeLookupFailure != null
-        ? AppBar(title: const Text('AR mode'))
+        ? AppBar(
+            backgroundColor: NaviColors.shallows,
+            surfaceTintColor: Colors.transparent,
+            foregroundColor: NaviColors.ink,
+            centerTitle: true,
+            title: Text('AR mode', style: NaviText.display(22)),
+          )
         : null,
     body: Center(child: SingleChildScrollView(child: _content())),
   );
@@ -401,7 +410,7 @@ class _IndoorArLaunchScreenState extends State<IndoorArLaunchScreen>
           onBack: () =>
               _leave('AR needs camera access. Tap the AR button to try again.'),
         )
-      : const CircularProgressIndicator();
+      : const CircularProgressIndicator(color: NaviColors.ink);
 
   Widget _message(
     String text, {
@@ -414,10 +423,11 @@ class _IndoorArLaunchScreenState extends State<IndoorArLaunchScreen>
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(text, textAlign: TextAlign.center),
-        const SizedBox(height: 16),
-        FilledButton(onPressed: onAction, child: Text(action)),
-        TextButton(onPressed: onBack, child: Text(back)),
+        SharkTip(text: text),
+        const SizedBox(height: 20),
+        StickerButton(label: action, onPressed: onAction),
+        const SizedBox(height: 8),
+        StickerButton.secondary(label: back, onPressed: onBack),
       ],
     ),
   );
