@@ -346,8 +346,7 @@ void main() {
     await tester.pump();
 
     final button = tester.getRect(find.byTooltip('Outdoor AR unavailable'));
-    expect(button.width, 112);
-    expect(button.height, 56);
+    expect(button.size, const Size(48, 48));
     expect(button.right, lessThanOrEqualTo(400 - 16));
     expect(button.top, greaterThan(48));
     expect(button.bottom, lessThan(1600 / 2 - 40));
