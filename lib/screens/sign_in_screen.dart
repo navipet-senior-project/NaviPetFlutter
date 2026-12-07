@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/auth_widgets.dart';
+import '../widgets/sticker.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -73,95 +75,102 @@ class _SignInScreenState extends State<SignInScreen> {
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
     return Scaffold(
-      backgroundColor: AppColors.signInBg,
+      backgroundColor: NaviColors.shallows,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 408),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Image.asset(
-                    'assets/mascot.png',
-                    width: 176,
-                    height: 176,
-                    fit: BoxFit.contain,
-                  ),
-                  const Text(
+                  const Center(child: AuthShark(size: 88)),
+                  const SizedBox(height: 9),
+                  Text(
                     'NaviPet',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
-                      letterSpacing: -0.7,
-                    ),
+                    textAlign: TextAlign.center,
+                    style: NaviText.display(40, height: 1.2),
                   ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Your friendly journey companion',
-                    style: TextStyle(fontSize: 14, color: AppColors.labelInk),
+                  Text(
+                    'Your shark knows the way to class.',
+                    textAlign: TextAlign.center,
+                    style: NaviText.body(16, color: NaviColors.muted),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 20),
                   if (!appState.isAuthenticationConfigured) ...[
                     _configurationNotice(),
                     const SizedBox(height: 16),
                   ],
-                  _field(
-                    label: 'EMAIL ADDRESS',
-                    controller: _emailController,
-                    icon: Icons.mail_outline,
-                    hint: 'hello@navipet.com',
-                    keyboardType: TextInputType.emailAddress,
-                    action: TextInputAction.next,
+                  StickerCard(
+                    radius: 28,
+                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _field(
+                          label: 'Email',
+                          controller: _emailController,
+                          icon: Icons.mail_outline,
+                          hint: 'hello@navipet.com',
+                          keyboardType: TextInputType.emailAddress,
+                          action: TextInputAction.next,
+                        ),
+                        const SizedBox(height: 14),
+                        _field(
+                          label: 'Password',
+                          controller: _passwordController,
+                          icon: Icons.lock_outline,
+                          hint: '••••••••',
+                          obscure: !_showPassword,
+                          action: TextInputAction.done,
+                          onSubmitted: (_) => _submit(),
+                          trailing: IconButton(
+                            style: authIconButtonStyle(),
+                            tooltip: _showPassword
+                                ? 'Hide password'
+                                : 'Show password',
+                            onPressed: () =>
+                                setState(() => _showPassword = !_showPassword),
+                            icon: Icon(
+                              _showPassword
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              size: 24,
+                            ),
+                          ),
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            style: authLinkStyle(),
+                            onPressed: appState.isBusy
+                                ? null
+                                : () => context.go('/forgot-password'),
+                            child: const Text('Forgot password?'),
+                          ),
+                        ),
+                        _primaryButton(appState),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  _field(
-                    label: 'PASSWORD',
-                    controller: _passwordController,
-                    icon: Icons.lock_outline,
-                    hint: '••••••••',
-                    obscure: !_showPassword,
-                    action: TextInputAction.done,
-                    onSubmitted: (_) => _submit(),
-                    trailing: IconButton(
-                      onPressed: () =>
-                          setState(() => _showPassword = !_showPassword),
-                      icon: Icon(
-                        _showPassword
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: appState.isBusy
-                          ? null
-                          : () => context.go('/forgot-password'),
-                      child: const Text('Forgot password?'),
-                    ),
-                  ),
-                  _primaryButton(appState),
-                  const SizedBox(height: 12),
                   _modeButton(appState),
-                  const SizedBox(height: 8),
-                  TextButton.icon(
+                  TextButton(
+                    style: authLinkStyle(size: 15),
                     onPressed: appState.isBusy || !appState.isSupabaseConfigured
                         ? null
                         : _continueAsGuest,
-                    icon: const Icon(Icons.arrow_forward, size: 16),
-                    label: const Text('Continue as Guest'),
+                    child: const Text('Continue as Guest'),
                   ),
-                  const SizedBox(height: 20),
-                  const Text(
+                  const SizedBox(height: 12),
+                  Text(
                     'By signing in, you agree to our Terms & Privacy Policy',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: AppColors.inputBorder,
+                    style: NaviText.body(
+                      12,
+                      weight: FontWeight.w600,
+                      color: NaviColors.muted,
                     ),
                   ),
                 ],
@@ -177,66 +186,27 @@ class _SignInScreenState extends State<SignInScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF4D6),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.amber),
-      ),
-      child: const Text(
+      decoration: Sticker.box(color: NaviColors.swatchSun, radius: 16, depth: 0),
+      child: Text(
         'Authentication setup required: add Supabase and backend values to .env.',
-        style: TextStyle(fontSize: 12, color: AppColors.amberInk),
+        style: NaviText.body(13, weight: FontWeight.w700),
       ),
     );
   }
 
   Widget _primaryButton(AppState appState) {
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton(
-        onPressed: appState.isBusy || !appState.isAuthenticationConfigured
-            ? null
-            : _submit,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.navy,
-          foregroundColor: Colors.white,
-          disabledBackgroundColor: AppColors.navy.withValues(alpha: 0.45),
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: const StadiumBorder(),
-        ),
-        child: appState.isBusy
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-            : const Text(
-                'Sign In',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-              ),
-      ),
+    return AuthStickerButton(
+      label: 'Sign In',
+      busy: appState.isBusy,
+      onPressed: appState.isAuthenticationConfigured ? _submit : null,
     );
   }
 
   Widget _modeButton(AppState appState) {
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton.icon(
-        onPressed: appState.isBusy ? null : () => context.go('/register'),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.amber,
-          foregroundColor: AppColors.amberInk,
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: const StadiumBorder(),
-        ),
-        icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
-        label: const Text(
-          'Create Account',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-        ),
-      ),
+    return AuthStickerButton(
+      label: 'Create Account',
+      secondary: true,
+      onPressed: appState.isBusy ? null : () => context.go('/register'),
     );
   }
 
@@ -254,18 +224,7 @@ class _SignInScreenState extends State<SignInScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 8, bottom: 8),
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.labelInk,
-              letterSpacing: 0.5,
-            ),
-          ),
-        ),
+        AuthLabel(label),
         TextField(
           controller: controller,
           obscureText: obscure,
@@ -274,20 +233,11 @@ class _SignInScreenState extends State<SignInScreen> {
           onSubmitted: onSubmitted,
           autocorrect: false,
           enableSuggestions: !obscure,
-          decoration: InputDecoration(
-            prefixIcon: Icon(icon, size: 18),
+          style: NaviText.body(16),
+          decoration: authInputDecoration(
+            hint: hint,
+            prefixIcon: icon,
             suffixIcon: trailing,
-            hintText: hint,
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.inputBorder),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.inputBorder),
-            ),
           ),
         ),
       ],

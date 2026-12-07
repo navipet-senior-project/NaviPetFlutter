@@ -9,6 +9,8 @@ import '../data/app_state.dart';
 import '../data/email_change.dart';
 import '../data/registration_gateway.dart';
 import '../theme/app_theme.dart';
+import '../widgets/auth_widgets.dart';
+import '../widgets/sticker.dart';
 
 enum VerificationPurpose { registration, passwordRecovery, emailChange }
 
@@ -281,131 +283,97 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.navy),
-          onPressed: appState.isBusy ? null : _goBack,
-        ),
-      ),
+      backgroundColor: NaviColors.shallows,
+      appBar: authAppBar(onBack: appState.isBusy ? null : _goBack),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 408),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.amber,
-                    ),
-                    padding: const EdgeInsets.all(10),
-                    child: Image.asset('assets/mascot.png'),
-                  ),
-                  const SizedBox(height: 20),
+                  const Center(child: AuthShark()),
+                  const SizedBox(height: 14),
                   Text(
                     _title,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    widget.email.isEmpty
-                        ? 'Go back and enter your email again.'
-                        : 'Enter the six-digit code sent to\n${widget.email}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: AppColors.labelInk,
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-                  Text(
-                    _isExpired
-                        ? 'Code expired — request a new one'
-                        : 'Code expires in $_countdownLabel',
-                    key: const ValueKey('otp-countdown'),
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: _isExpired ? AppColors.danger : AppColors.navy,
-                    ),
+                    style: NaviText.display(28),
                   ),
                   const SizedBox(height: 12),
-                  Semantics(
-                    label: 'Six-digit verification code',
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final fieldWidth = ((constraints.maxWidth - 40) / 6)
-                            .clamp(38.0, 50.0);
-                        return Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: List.generate(
-                            6,
-                            (index) => _codeField(index, fieldWidth),
+                  SharkTip(
+                    text: widget.email.isEmpty
+                        ? 'Go back and enter your email again.'
+                        : 'Enter the six-digit code sent to\n${widget.email}',
+                  ),
+                  const SizedBox(height: 20),
+                  StickerCard(
+                    radius: 28,
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          _isExpired
+                              ? 'Code expired — request a new one'
+                              : 'Code expires in $_countdownLabel',
+                          key: const ValueKey('otp-countdown'),
+                          textAlign: TextAlign.center,
+                          style: NaviText.display(
+                            16,
+                            weight: FontWeight.w600,
+                            color: _isExpired
+                                ? NaviColors.danger
+                                : NaviColors.ink,
                           ),
-                        );
-                      },
-                    ),
-                  ),
-                  if (_errorMessage != null) ...[
-                    const SizedBox(height: 16),
-                    _messageBanner(_errorMessage!, isError: true),
-                  ],
-                  if (_successMessage != null) ...[
-                    const SizedBox(height: 16),
-                    _messageBanner(_successMessage!),
-                  ],
-                  const SizedBox(height: 28),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed:
-                          _hasCompleteCode &&
-                              widget.email.isNotEmpty &&
-                              !_isExpired &&
-                              !appState.isBusy
-                          ? _submit
-                          : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.navy,
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor: AppColors.navy.withValues(
-                          alpha: 0.45,
                         ),
-                        shape: const StadiumBorder(),
-                      ),
-                      child: appState.isBusy
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(
-                              _submitLabel,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                        const SizedBox(height: 12),
+                        Semantics(
+                          label: 'Six-digit verification code',
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final fieldWidth =
+                                  ((constraints.maxWidth - 40) / 6).clamp(
+                                    38.0,
+                                    50.0,
+                                  );
+                              return Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: List.generate(
+                                  6,
+                                  (index) => _codeField(index, fieldWidth),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        if (_errorMessage != null) ...[
+                          const SizedBox(height: 16),
+                          AuthBanner(_errorMessage!, isError: true),
+                        ],
+                        if (_successMessage != null) ...[
+                          const SizedBox(height: 16),
+                          AuthBanner(_successMessage!),
+                        ],
+                        const SizedBox(height: 20),
+                        AuthStickerButton(
+                          label: _submitLabel,
+                          busy: appState.isBusy,
+                          onPressed:
+                              _hasCompleteCode &&
+                                  widget.email.isNotEmpty &&
+                                  !_isExpired
+                              ? _submit
+                              : null,
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   TextButton(
+                    style: authLinkStyle(size: 15),
                     onPressed: appState.isBusy || _resendHoldRemaining > 0
                         ? null
                         : _resend,
@@ -417,14 +385,15 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                   ),
                   if (_isEmailChange) ...[
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'No code? Check the address and your spam folder. A '
                       'code is only sent if the address can be used.',
-                      key: ValueKey('email-change-hint'),
+                      key: const ValueKey('email-change-hint'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.labelInk,
+                      style: NaviText.body(
+                        13,
+                        weight: FontWeight.w600,
+                        color: NaviColors.muted,
                         height: 1.4,
                       ),
                     ),
@@ -434,24 +403,6 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _messageBanner(String message, {bool isError = false}) {
-    final color = isError ? AppColors.danger : AppColors.green;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color),
-      ),
-      child: Text(
-        message,
-        textAlign: TextAlign.center,
-        style: TextStyle(color: color),
       ),
     );
   }
@@ -470,23 +421,9 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
             : TextInputAction.next,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         textAlign: TextAlign.center,
-        style: const TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w700,
-          color: AppColors.navy,
-        ),
-        decoration: InputDecoration(
-          counterText: '',
-          contentPadding: const EdgeInsets.symmetric(vertical: 14),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: AppColors.inputBorder),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: AppColors.navy, width: 2),
-          ),
+        style: NaviText.display(24),
+        decoration: authInputDecoration().copyWith(
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
         ),
         onChanged: (value) => _onCodeChanged(index, value),
         onSubmitted: (_) {
