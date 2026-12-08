@@ -4,11 +4,46 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:navipet/data/app_state.dart';
+import 'package:navipet/data/campus_place.dart';
 import 'package:navipet/data/classes_gateway.dart';
 import 'package:navipet/data/course_class.dart';
+import 'package:navipet/data/navigation_flow_controller.dart';
+import 'package:navipet/data/navigation_models.dart';
 import 'package:navipet/widgets/class_editor_sheet.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'support/flow_fakes.dart' as flow_fakes;
+
+class _BuildingSearch extends flow_fakes.FakeSearchGateway {
+  final queries = <String>[];
+  bool offline = false;
+
+  @override
+  Future<List<CampusPlace>> autocomplete(
+    String query, {
+    NavigationCoordinate? proximity,
+    int limit = 10,
+  }) async {
+    queries.add(query);
+    if (offline) {
+      throw const CampusSearchException(
+        failure: CampusSearchFailure.offline,
+        message: 'Offline',
+      );
+    }
+    return const [
+      flow_fakes.horn,
+      CampusPlace(
+        id: 'room',
+        type: CampusDestinationType.room,
+        title: 'Horn Center 101',
+        subtitle: 'Floor 1',
+        source: 'csulb',
+      ),
+    ];
+  }
+}
 
 const _legacyCourse = CourseClass(
   id: 'class-1',
@@ -51,11 +86,16 @@ Future<void> _openEditor(
   WidgetTester tester,
   AppState state, {
   CourseClass? course,
+  NavigationFlowController? flow,
+  bool online = true,
 }) async {
   addTearDown(state.dispose);
   await tester.pumpWidget(
-    ChangeNotifierProvider<AppState>.value(
-      value: state,
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: state),
+        if (flow != null) ChangeNotifierProvider.value(value: flow),
+      ],
       child: MaterialApp(
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
@@ -73,7 +113,7 @@ Future<void> _openEditor(
     ),
   );
   await _tap(tester, find.text('Open editor'));
-  if (course == null) {
+  if (course == null && online) {
     await _tap(tester, find.text('Online class'));
     await tester.enterText(find.byType(TextFormField), 'Mobile Apps');
   }
@@ -114,6 +154,56 @@ void _expectError(String message) {
 
 void main() {
   setUpAll(() => dotenv.loadFromString(envString: 'MAPBOX_PUBLIC_TOKEN='));
+
+  for (final offline in [false, true]) {
+    testWidgets(
+      offline
+          ? 'keeps manual building entry when campus search is offline'
+          : 'fills the building and saves its campus coordinates',
+      (tester) async {
+        final state = _FakeAppState();
+        final search = _BuildingSearch()..offline = offline;
+        final flow = flow_fakes.build(search: search);
+        addTearDown(flow.dispose);
+        await _openEditor(tester, state, flow: flow, online: false);
+
+        final code = find.widgetWithText(TextFormField, 'Course code');
+        final name = find.widgetWithText(TextFormField, 'Class name');
+        final building = find.widgetWithText(
+          TextFormField,
+          'Building or address',
+        );
+        await tester.enterText(code, 'CECS 453');
+        await tester.enterText(name, 'Mobile Apps');
+        await tester.enterText(building, 'Ho');
+        await tester.enterText(building, 'Horn');
+        await tester.pump(const Duration(milliseconds: 275));
+        await tester.pumpAndSettle();
+
+        expect(search.queries, ['Horn']);
+        expect(find.text('Horn Center 101'), findsNothing);
+        if (offline) {
+          expect(find.textContaining('Enter it manually'), findsOneWidget);
+        } else {
+          await _tap(tester, find.text('Horn Center'));
+          expect(
+            tester.widget<TextFormField>(building).controller?.text,
+            'Horn Center',
+          );
+        }
+
+        await _tap(tester, find.text('M'));
+        await _tap(tester, find.text('Save class'));
+
+        expect(state.saved?.building, offline ? 'Horn' : 'Horn Center');
+        if (!offline) {
+          expect(state.saved?.latitude, flow_fakes.hornCoordinate.latitude);
+          expect(state.saved?.longitude, flow_fakes.hornCoordinate.longitude);
+        }
+        expect(find.byType(ClassEditorSheet), findsNothing);
+      },
+    );
+  }
 
   const fallback = 'Could not save class. Please try again.';
   for (final (name, error, message) in [

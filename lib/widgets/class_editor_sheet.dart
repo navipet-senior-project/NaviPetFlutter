@@ -5,11 +5,14 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/app_state.dart';
+import '../data/campus_search_controller.dart';
 import '../data/classes_gateway.dart';
 import '../data/course_class.dart';
 import '../data/mapbox_config.dart';
 import '../data/mapbox_navigation_service.dart';
+import '../data/navigation_flow_controller.dart';
 import '../data/navigation_models.dart';
+import '../data/search_location_provider.dart';
 import '../theme/app_theme.dart';
 import 'sticker.dart';
 
@@ -46,6 +49,9 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
   late final TextEditingController _name;
   late final TextEditingController _building;
   late final TextEditingController _room;
+  final _buildingFocus = FocusNode();
+  CampusSearchController? _buildingSearch;
+  NavigationCoordinate? _buildingCoordinate;
   late Set<int> _weekdays;
   late TimeOfDay _time;
   late TimeOfDay _endTime;
@@ -83,6 +89,13 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
     _name = TextEditingController(text: course?.courseName);
     _building = TextEditingController(text: course?.building);
     _room = TextEditingController(text: course?.room);
+    final gateway = context.read<NavigationFlowController?>()?.searchGateway;
+    if (gateway != null) {
+      _buildingSearch = CampusSearchController(
+        gateway: gateway,
+        location: const _ClassSearchLocation(),
+      );
+    }
     _weekdays = {...?course?.weekdays};
     final parts = course?.startTime.split(':');
     _time = parts == null
@@ -113,6 +126,8 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
     _name.dispose();
     _building.dispose();
     _room.dispose();
+    _buildingFocus.dispose();
+    _buildingSearch?.dispose();
     super.dispose();
   }
 
@@ -144,16 +159,19 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
       }
     }
     setState(() => _saving = true);
-    final service = MapboxNavigationService(accessToken: mapboxPublicToken);
+    _buildingFocus.unfocus();
+    MapboxNavigationService? service;
     try {
       // The Supabase class table keeps a coordinate for every row. Online
       // classes use a harmless campus fallback internally, but the app never
       // treats it as a location because isOnline remains true.
       var coordinate =
+          _buildingCoordinate ??
           widget.course?.coordinate ??
           const NavigationCoordinate(latitude: csulbLat, longitude: csulbLng);
       // Online classes have no campus location to geocode.
-      if (!_isOnline) {
+      if (!_isOnline && _buildingCoordinate == null) {
+        service = MapboxNavigationService(accessToken: mapboxPublicToken);
         // Geocoding improves the pin, but it must not prevent a class from
         // being saved when Mapbox is unavailable or does not recognize a
         // campus building name.
@@ -205,7 +223,7 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
         _errorMessage(error, 'Could not save class. Please try again.'),
       );
     } finally {
-      service.dispose();
+      service?.dispose();
       if (mounted) setState(() => _saving = false);
     }
   }
@@ -256,12 +274,20 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
                 const SizedBox(height: 12),
                 _field(_name, 'Class name', 'Software Engineering'),
                 const SizedBox(height: 12),
-                if (!_isOnline)
+                if (!_isOnline) ...[
                   _field(
                     _building,
                     'Building or address',
                     'Vivian Engineering Center',
+                    focusNode: _buildingFocus,
+                    onChanged: (query) {
+                      _buildingCoordinate = null;
+                      _buildingSearch?.queryChanged(query);
+                    },
                   ),
+                  if (_buildingSearch case final search?)
+                    _buildingSuggestions(search),
+                ],
                 const SizedBox(height: 12),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
@@ -285,6 +311,8 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
                   onChanged: (value) => setState(() {
                     _isOnline = value;
                     if (value) {
+                      _buildingCoordinate = null;
+                      _buildingSearch?.reset();
                       _building.clear();
                       _room.clear();
                     }
@@ -515,6 +543,47 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
     return null;
   }
 
+  Widget _buildingSuggestions(CampusSearchController search) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([search, _buildingFocus]),
+      builder: (context, _) {
+        if (!_buildingFocus.hasFocus || _saving) {
+          return const SizedBox.shrink();
+        }
+        if (search.status
+            case CampusSearchStatus.offline ||
+                CampusSearchStatus.unauthorized ||
+                CampusSearchStatus.apiError) {
+          return const Text(
+            'Building suggestions unavailable. Enter it manually.',
+          );
+        }
+        return Column(
+          children: [
+            for (final place
+                in search.results
+                    .where(
+                      (place) => place.type == CampusDestinationType.building,
+                    )
+                    .take(5))
+              ListTile(
+                title: Text(place.title),
+                subtitle: place.buildingCode == null
+                    ? null
+                    : Text(place.buildingCode!),
+                onTap: () {
+                  _building.text = place.title;
+                  _buildingCoordinate = place.outdoorDestination;
+                  search.reset();
+                  _buildingFocus.unfocus();
+                },
+              ),
+          ],
+        );
+      },
+    );
+  }
+
   OutlineInputBorder _border(double width, [Color color = NaviColors.ink]) =>
       OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
@@ -526,9 +595,14 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
     String label,
     String hint, {
     bool required = true,
+    FocusNode? focusNode,
+    ValueChanged<String>? onChanged,
   }) {
     return TextFormField(
       controller: controller,
+      focusNode: focusNode,
+      onChanged: onChanged,
+      readOnly: _saving,
       validator: required ? _required : null,
       textCapitalization: TextCapitalization.words,
       style: NaviText.body(16),
@@ -547,4 +621,12 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
       ),
     );
   }
+}
+
+class _ClassSearchLocation implements SearchLocationProvider {
+  const _ClassSearchLocation();
+
+  @override
+  Future<SearchLocationResult> locationFor(String normalizedQuery) async =>
+      const SearchLocationResult.notRequired();
 }
