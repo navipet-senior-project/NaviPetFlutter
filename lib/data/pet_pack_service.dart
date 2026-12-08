@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_config.dart';
 import 'auth_token_provider.dart';
 import 'pet_item_catalog.dart';
+import 'pet_outfit_cache.dart';
 
 class PetPackState {
   const PetPackState(
@@ -66,6 +67,7 @@ class HttpPetPackService implements PetPackService {
     required String supabasePublishableKey,
     required AuthTokenProvider auth,
     http.Client? client,
+    this.userId,
   }) : _baseUrl = baseUrl.replaceFirst(RegExp(r'/+$'), ''),
        _supabaseUrl = supabaseUrl.replaceFirst(RegExp(r'/+$'), ''),
        // ignore: prefer_initializing_formals
@@ -76,6 +78,8 @@ class HttpPetPackService implements PetPackService {
        // ignore: prefer_initializing_formals
        _client = client;
 
+  /// Whose outfit to cache; null caches nothing.
+  final String? userId;
   final String _baseUrl;
   final String _supabaseUrl;
   final String _supabasePublishableKey;
@@ -83,6 +87,19 @@ class HttpPetPackService implements PetPackService {
   final http.Client? _client;
   PetPackCatalog? _catalog;
   static final wardrobeChanges = ValueNotifier(0);
+  // Shared by every instance: a screen opened mid-save must not read, or
+  // change, the outfit from before that save.
+  static final _pendingSaves = <String?, Future<void>>{};
+  static final _pendingOutfitReads = <String, Future<List<PetItem>>>{};
+  static final _revisions = <String?, int>{};
+
+  int get _outfitRevision => _revisions[userId] ?? 0;
+  Future<void>? get _pendingSave => _pendingSaves[userId];
+
+  List<PetItem>? get _confirmedOutfit {
+    final user = userId;
+    return user == null ? null : PetOutfitCache.confirmed(user);
+  }
 
   static HttpPetPackService? current() {
     if (!dotenv.isInitialized || !AppConfig.hasSupabase) {
@@ -94,12 +111,14 @@ class HttpPetPackService implements PetPackService {
     final baseUrl = debugUrl.isEmpty ? AppConfig.backendBaseUrl : debugUrl;
     if (Uri.tryParse(baseUrl)?.hasScheme != true) return null;
     final auth = Supabase.instance.client.auth;
-    if (auth.currentSession == null) return null;
+    final session = auth.currentSession;
+    if (session == null) return null;
     return HttpPetPackService(
+      userId: session.user.id,
       baseUrl: baseUrl,
       supabaseUrl: AppConfig.supabaseUrl,
       supabasePublishableKey: AppConfig.supabasePublishableKey,
-      auth: SupabaseAuthTokenProvider(auth),
+      auth: SupabaseAuthTokenProvider(auth, userId: session.user.id),
     );
   }
 
@@ -111,14 +130,33 @@ class HttpPetPackService implements PetPackService {
 
   @override
   Future<PetPackState> load() async {
-    final catalog = loadCatalog();
+    while (_pendingSave != null) {
+      await _pendingSave;
+    }
+    final revision = _outfitRevision;
+    final catalogFuture = loadCatalog();
     final data = await _request('GET', '/pet/packs');
+    final catalog = await catalogFuture;
+    final equipped = _equipped(data);
+    final items = await _resolveOutfit(catalog, equipped.values);
+    while (_pendingSave != null) {
+      await _pendingSave;
+    }
+    if (revision == _outfitRevision) {
+      _remember(items, equipped.length);
+    } else {
+      final saved = _confirmedOutfit;
+      if (saved == null) return load();
+      equipped
+        ..clear()
+        ..addEntries(saved.map((item) => MapEntry(item.category, item.id)));
+    }
     return PetPackState(
       data['balance'] as int,
       data['unopened'] as int,
       (data['owned'] as List).cast<String>().toSet(),
-      _equipped(data),
-      catalog: await catalog,
+      equipped,
+      catalog: catalog,
       packPrices: switch (data['packPrices']) {
         {'1': final int one, '5': final int five, '10': final int ten}
             when one > 0 && five > 0 && ten > 0 =>
@@ -145,8 +183,64 @@ class HttpPetPackService implements PetPackService {
     return _catalog ?? const PetPackCatalog.bundled();
   }
 
-  Future<Map<PetItemCategory, String>> loadEquipped() async =>
-      _equipped(await _request('GET', '/pet/wardrobe'));
+  Future<List<PetItem>> loadOutfit() {
+    final user = userId;
+    if (user == null) return _loadOutfit();
+    return _pendingOutfitReads[user] ??= _loadOutfit().whenComplete(() {
+      _pendingOutfitReads.remove(user);
+    });
+  }
+
+  Future<List<PetItem>> _loadOutfit() async {
+    while (_pendingSave != null) {
+      await _pendingSave;
+    }
+    final revision = _outfitRevision;
+    final data = await _request('GET', '/pet/wardrobe');
+    final ids = _equipped(data).values;
+    var catalog = _catalog ?? const PetPackCatalog.bundled();
+    if (revision == _outfitRevision &&
+        ids.any((id) => catalog.findItem(id) == null)) {
+      catalog = await loadCatalog();
+    }
+    final items = await _resolveOutfit(catalog, ids);
+    while (_pendingSave != null) {
+      await _pendingSave;
+    }
+    if (revision != _outfitRevision) {
+      return _confirmedOutfit ?? _loadOutfit();
+    }
+    _remember(items, ids.length);
+    return items;
+  }
+
+  Future<List<PetItem>> _resolveOutfit(
+    PetPackCatalog catalog,
+    Iterable<String> ids,
+  ) async {
+    final items = catalog.equippedItems(ids).toList();
+    final user = userId;
+    if (user == null || items.length == ids.length) return items;
+    final prior =
+        PetOutfitCache.latest(user) ?? await PetOutfitCache.stored(user);
+    final missing = ids.toSet()..removeAll(items.map((item) => item.id));
+    return [...items, ...prior.where((item) => missing.contains(item.id))];
+  }
+
+  void _remember(List<PetItem> items, int equippedCount) {
+    final user = userId;
+    // Incomplete outfits must be retried on the next visit.
+    if (user != null) {
+      unawaited(
+        PetOutfitCache.save(
+          user,
+          items,
+          confirmed: items.length == equippedCount,
+        ),
+      );
+      wardrobeChanges.value++;
+    }
+  }
 
   @override
   Future<PetPackState> buy(int quantity) async {
@@ -228,6 +322,21 @@ class HttpPetPackService implements PetPackService {
 
   @override
   Future<void> equip(PetItem item, {required bool wearing}) async {
+    final prior = _pendingSaves[userId];
+    final save = () async {
+      await prior;
+      await _saveEquip(item, wearing);
+    }();
+    final settled = save.then((_) {}, onError: (_) {});
+    _pendingSaves[userId] = settled;
+    try {
+      await save;
+    } finally {
+      if (_pendingSaves[userId] == settled) _pendingSaves.remove(userId);
+    }
+  }
+
+  Future<void> _saveEquip(PetItem item, bool wearing) async {
     if (wearing) {
       await _request(
         'PUT',
@@ -240,7 +349,23 @@ class HttpPetPackService implements PetPackService {
         '/pet/wardrobe/${item.category.name}/${item.id}',
       );
     }
+    final user = userId;
+    Future<void>? persist;
+    if (user != null) {
+      final outfit =
+          PetOutfitCache.latest(user) ?? await PetOutfitCache.stored(user);
+      persist = PetOutfitCache.save(user, [
+        ...outfit.where(
+          (worn) =>
+              worn.category != item.category ||
+              (!wearing && worn.id != item.id),
+        ),
+        if (wearing) item,
+      ], confirmed: _confirmedOutfit != null);
+    }
+    _revisions[userId] = _outfitRevision + 1;
     wardrobeChanges.value++;
+    await persist;
   }
 
   Future<Map<String, dynamic>> _request(
@@ -252,8 +377,11 @@ class HttpPetPackService implements PetPackService {
     final client = _client ?? http.Client();
     try {
       Future<http.Response> send({bool refresh = false}) async {
-        final token = await _auth.token(forceRefresh: refresh);
-        if (token == null || token.isEmpty) {
+        final auth = _auth;
+        final token = await auth.token(forceRefresh: refresh);
+        if (token == null ||
+            token.isEmpty ||
+            (auth is SupabaseAuthTokenProvider && !auth.isCurrentUser)) {
           throw const PackProblem('Sign in to use pet packs.');
         }
         final baseUrl = useSupabase ? _supabaseUrl : _baseUrl;

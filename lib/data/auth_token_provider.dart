@@ -19,12 +19,17 @@ class AnonymousAuthTokenProvider implements AuthTokenProvider {
 }
 
 class SupabaseAuthTokenProvider implements AuthTokenProvider {
-  SupabaseAuthTokenProvider(this._auth);
+  SupabaseAuthTokenProvider(this._auth, {this.userId});
 
   final GoTrueClient _auth;
+  final String? userId;
+
+  bool get isCurrentUser =>
+      userId == null || _auth.currentSession?.user.id == userId;
 
   @override
   Future<String?> token({bool forceRefresh = false}) async {
+    if (!isCurrentUser) return null;
     if (forceRefresh) {
       try {
         await _auth.refreshSession();
@@ -33,6 +38,9 @@ class SupabaseAuthTokenProvider implements AuthTokenProvider {
         // the resulting second 401 into a sign-in prompt.
       }
     }
-    return _auth.currentSession?.accessToken;
+    final session = _auth.currentSession;
+    return userId == null || session?.user.id == userId
+        ? session?.accessToken
+        : null;
   }
 }

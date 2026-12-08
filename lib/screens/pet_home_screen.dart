@@ -332,7 +332,9 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
               fit: StackFit.expand,
               children: [
                 _BlinkingPet(height: height),
-                const PetHomeOutfit(),
+                PetHomeOutfit(
+                  key: ValueKey(context.watch<AppState>().activeUser?.id),
+                ),
               ],
             ),
           ),
