@@ -49,7 +49,7 @@ Session _sessionWith(String accessToken, {String userId = 'user-1'}) => Session(
 );
 
 void main() {
-  test('Outfit requests stop if the session changes before dispatch', () async {
+  test('Collection requests stop after a session change', () async {
     final auth = FakeGoTrueClient()..session = _sessionWith('token-a');
     addTearDown(auth.dispose);
     auth.onSessionRead = () {
@@ -70,7 +70,7 @@ void main() {
       userId: 'user-1',
       client: client,
     );
-    await expectLater(service.loadOutfit(), throwsA(isA<PackProblem>()));
+    await expectLater(service.load(), throwsA(isA<PackProblem>()));
     expect(sends, 0);
   });
 

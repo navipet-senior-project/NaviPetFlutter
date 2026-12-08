@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'pet_item_catalog.dart';
@@ -8,6 +9,11 @@ import 'pet_item_catalog.dart';
 /// without waiting for the server.
 class PetOutfitCache {
   static final _outfits = <String, ({List<PetItem> items, bool confirmed})>{};
+
+  static final _generations = <String, int>{};
+  static final changes = ValueNotifier(0);
+
+  static int generation(String? userId) => _generations[userId] ?? 0;
 
   static String _key(String userId) => 'pet_outfit.$userId';
 
@@ -22,7 +28,8 @@ class PetOutfitCache {
   static Future<List<PetItem>> stored(String userId) async {
     final cached = latest(userId);
     if (cached != null) return cached;
-    var items = const <PetItem>[];
+    final session = generation(userId);
+    List<PetItem>? items;
     try {
       final preferences = await SharedPreferences.getInstance();
       final saved = preferences.getString(_key(userId));
@@ -45,21 +52,33 @@ class PetOutfitCache {
     } catch (_) {
       // An unreadable cache only costs one server read.
     }
-    return (_outfits[userId] ??= (items: items, confirmed: false)).items;
+    if (generation(userId) != session) return const [];
+    final latestItems = latest(userId);
+    if (latestItems != null) return latestItems;
+    if (items == null) return const [];
+    _outfits[userId] = (items: items, confirmed: false);
+    changes.value++;
+    return items;
   }
 
-  static Future<void> save(
+  static Future<bool> save(
     String userId,
     List<PetItem> items, {
     bool confirmed = true,
   }) async {
-    _outfits[userId] = (items: List.unmodifiable(items), confirmed: confirmed);
+    final snapshot = (
+      items: List<PetItem>.unmodifiable(items),
+      confirmed: confirmed,
+    );
+    _outfits[userId] = snapshot;
+    changes.value++;
     try {
       final preferences = await SharedPreferences.getInstance();
-      await preferences.setString(
+      if (_outfits[userId] != snapshot) return false;
+      return await preferences.setString(
         _key(userId),
         jsonEncode([
-          for (final item in items)
+          for (final item in snapshot.items)
             {
               'id': item.id,
               'name': item.name,
@@ -72,6 +91,19 @@ class PetOutfitCache {
       );
     } catch (_) {
       // The in-memory copy still serves this run.
+      return false;
+    }
+  }
+
+  static Future<void> clear(String userId) async {
+    _generations[userId] = generation(userId) + 1;
+    _outfits.remove(userId);
+    changes.value++;
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.remove(_key(userId));
+    } catch (_) {
+      // Local state is already clear.
     }
   }
 }

@@ -92,7 +92,11 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
     final revision = app?.petBalanceRevision;
     final state = await service.load();
     if (userId != null) {
-      app?.applyPackBalance(userId, state.balance, readRevision: revision);
+      await app?.applyPackBalance(
+        userId,
+        state.balance,
+        readRevision: revision,
+      );
     }
     if (mounted) setState(() => _state = state);
   });
@@ -101,7 +105,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
     final app = context.read<AppState?>();
     final userId = app?.activeUser?.id;
     final state = await service.buy(quantity);
-    if (userId != null) app?.applyPackBalance(userId, state.balance);
+    if (userId != null) await app?.applyPackBalance(userId, state.balance);
     if (!mounted) return;
     setState(() => _state = state);
     ScaffoldMessenger.of(context).showSnackBar(
@@ -119,7 +123,7 @@ class _PetCollectionScreenState extends State<PetCollectionScreen> {
     final app = context.read<AppState?>();
     final userId = app?.activeUser?.id;
     final opening = await service.open(count);
-    if (userId != null) app?.applyPackBalance(userId, opening.balance);
+    if (userId != null) await app?.applyPackBalance(userId, opening.balance);
     if (!mounted) return;
     setState(
       () => _state = PetPackState(

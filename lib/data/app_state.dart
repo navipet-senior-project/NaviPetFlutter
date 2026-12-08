@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
@@ -12,6 +13,8 @@ import 'classes_gateway.dart';
 import 'email_change.dart';
 import 'profile_gateway.dart';
 import 'pet_gems_gateway.dart';
+import 'pet_item_catalog.dart';
+import 'pet_outfit_cache.dart';
 import 'registration_gateway.dart';
 import 'user_account.dart';
 
@@ -42,6 +45,7 @@ class AppState extends ChangeNotifier {
     PetGemsGateway? petGemsGateway,
     AuthTokenProvider? authTokenProvider,
     Future<void> Function()? sessionDiscarder,
+    DateTime Function()? now,
   }) : this._(
          supabase,
          registrationGateway,
@@ -54,6 +58,7 @@ class AppState extends ChangeNotifier {
          petGemsGateway,
          authTokenProvider,
          sessionDiscarder,
+         now ?? DateTime.now,
        );
 
   AppState._(
@@ -68,6 +73,7 @@ class AppState extends ChangeNotifier {
     this._petGemsGateway,
     this._authTokenProvider,
     this._sessionDiscarder,
+    this._now,
   ) {
     if (_supabase == null) return;
 
@@ -82,6 +88,7 @@ class AppState extends ChangeNotifier {
   final ClassesGateway? _classesGateway;
   final ProfileGateway? _profileGateway;
   final PetGemsGateway? _petGemsGateway;
+  final DateTime Function() _now;
   final Future<void> Function(RegistrationVerificationSuccess tokens)?
   _verificationSessionHandler;
   final Future<void> Function(String email)? _signupCodeResender;
@@ -111,11 +118,16 @@ class AppState extends ChangeNotifier {
   int _points = 0;
   Set<String> _ownedOutfits = const {};
   String? _equippedOutfit;
-  List<PetCostume> _costumes = const [];
   bool _petBusy = false;
   bool _petLoaded = false;
   int _petRefreshId = 0;
   int _petBalanceRevision = 0;
+  int _petSession = 0;
+  Future<void>? _petLaunch;
+  Future<void>? _petCacheClear;
+  DateTime? _petNextResetAt;
+  bool _petWalletRestored = false;
+  bool _petLaunchFailed = false;
   String? _petError;
   bool _checkingNearbyTasks = false;
   bool _classesBusy = false;
@@ -152,39 +164,164 @@ class AppState extends ChangeNotifier {
   int get points => _points;
   Set<String> get ownedOutfits => Set.unmodifiable(_ownedOutfits);
   String? get equippedOutfit => _equippedOutfit;
-  List<PetCostume> get costumes => List.unmodifiable(_costumes);
   bool get hasPetBackend => _petGemsGateway != null;
 
   int get petBalanceRevision => _petBalanceRevision;
 
-  void applyPackBalance(String userId, int balance, {int? readRevision}) {
-    if (activeUser?.id != userId) return;
-    if (readRevision != null && _petBalanceRevision != readRevision) {
+  Future<void> applyPackBalance(
+    String userId,
+    int balance, {
+    int? readRevision,
+  }) async {
+    if (activeUser?.id != userId ||
+        (readRevision != null &&
+            (_petLaunch != null || _petBalanceRevision != readRevision))) {
       return;
     }
     _petRefreshId++;
+    _petBusy = false;
+    _petError = null;
+    _setPetBalance(balance);
+    final saved = _savePetWallet(userId);
+    notifyListeners();
+    await saved;
+  }
+
+  void _setPetBalance(int balance) {
     _petBalanceRevision++;
     _points = balance;
     _petLoaded = true;
-    _petBusy = false;
-    _petError = null;
-    notifyListeners();
   }
 
-  /// Loads the live wallet and catalogue, and claims the daily login reward.
-  /// The wallet load must not depend on the optional reward service.
-  Future<void> claimDailyLoginGems() async {
+  /// The server supplies the next reward-day boundary. A failed or partial
+  /// launch is retried only on a later resume, launch or explicit tap.
+  Future<void> loadPetScreen() {
+    final userId = activeUser?.id;
     final gateway = _petGemsGateway;
-    if (gateway == null || activeUser == null) return;
-    final wallet = refreshPoints();
-    var earned = 0;
-    try {
-      earned = await gateway.claimDailyLogin();
-    } catch (_) {
-      // Login remains usable when the optional reward service is unavailable.
+    if (userId == null || gateway == null) return Future.value();
+    final session = _petSession;
+    return _petLaunch ??= _loadPetScreen(gateway, userId, session).whenComplete(
+      () {
+        if (session == _petSession) _petLaunch = null;
+      },
+    );
+  }
+
+  Future<void> refreshPetScreenOnTap() =>
+      _petLaunch ?? (_petLaunchFailed ? loadPetScreen() : refreshPoints());
+
+  Future<void> _loadPetScreen(
+    PetGemsGateway gateway,
+    String userId,
+    int session,
+  ) async {
+    bool current() => _petSession == session && activeUser?.id == userId;
+    await _petCacheClear;
+    if (!current()) return;
+    await PetOutfitCache.stored(userId);
+    if (!current()) return;
+    await _restorePetWallet(userId, session);
+    if (!current()) return;
+    final cachedOutfit = PetOutfitCache.latest(userId);
+    final reset = _petNextResetAt;
+    if (!_petLaunchFailed &&
+        _petLoaded &&
+        cachedOutfit != null &&
+        reset != null &&
+        _now().isBefore(reset)) {
+      return;
     }
-    await wallet;
-    if (earned > 0) await refreshPoints();
+
+    final balanceRevision = _petBalanceRevision;
+    try {
+      final result = await gateway.openPetScreen(userId);
+      if (!current()) return;
+      final balance = result.balance;
+      if (balance != null && balanceRevision == _petBalanceRevision) {
+        _setPetBalance(balance);
+      }
+
+      var outfitSaved = PetOutfitCache.latest(userId) != null;
+      if (result.equippedIds case final ids?) {
+        final prior = PetOutfitCache.latest(userId);
+        if (identical(prior, cachedOutfit)) {
+          final catalog = result.catalog ?? const PetPackCatalog.bundled();
+          final items = [
+            for (final id in ids)
+              ?(catalog.findItem(id) ??
+                  prior?.where((item) => item.id == id).firstOrNull),
+          ];
+          final resolved = items.length == ids.length;
+          outfitSaved =
+              await PetOutfitCache.save(userId, items, confirmed: resolved) &&
+              resolved;
+          if (!current()) return;
+        }
+      }
+      _petLaunchFailed = !result.isComplete || !outfitSaved;
+      _petNextResetAt = _petLaunchFailed ? null : result.nextResetAt;
+      _petError = _petLaunchFailed ? 'Could not load all pet data.' : null;
+      final saved = _savePetWallet(userId);
+      notifyListeners();
+      await saved;
+    } catch (error) {
+      if (!current()) return;
+      _petLaunchFailed = true;
+      _petError = error.toString();
+      notifyListeners();
+    }
+  }
+
+  static String _petWalletKey(String userId) => 'pet_screen_wallet.$userId';
+
+  Future<void> _restorePetWallet(String userId, int session) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (session != _petSession || _petWalletRestored) return;
+      _petWalletRestored = true;
+      final saved = prefs.getString(_petWalletKey(userId));
+      if (saved == null) return;
+      final data = jsonDecode(saved) as Map<String, dynamic>;
+      final balance = data['balance'] as int;
+      final reset = data['nextResetAt'] as String?;
+      _petNextResetAt = reset == null ? null : DateTime.tryParse(reset);
+      if (!_petLoaded) {
+        _setPetBalance(balance);
+        notifyListeners();
+      }
+    } catch (_) {
+      // An unreadable cache is treated as a miss.
+    }
+  }
+
+  Future<void> _savePetWallet(String userId) async {
+    final session = _petSession;
+    await _petCacheClear;
+    await _restorePetWallet(userId, session);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (session != _petSession || activeUser?.id != userId || !_petLoaded) {
+        return;
+      }
+      await prefs.setString(
+        _petWalletKey(userId),
+        jsonEncode({
+          'balance': _points,
+          'nextResetAt': _petNextResetAt?.toIso8601String(),
+        }),
+      );
+    } catch (_) {
+      // The in-memory copy still serves this run.
+    }
+  }
+
+  Future<void> _clearPetCache(String userId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_petWalletKey(userId));
+    } catch (_) {
+      // Local state is already clear.
+    }
   }
 
   Future<String?> startNavigationGems(
@@ -208,6 +345,7 @@ class AppState extends ChangeNotifier {
     double latitude,
     double longitude,
   ) async {
+    final session = _petSession;
     try {
       final earned =
           await _petGemsGateway?.finishNavigation(
@@ -216,7 +354,7 @@ class AppState extends ChangeNotifier {
             longitude,
           ) ??
           0;
-      await refreshPoints();
+      if (earned > 0 && session == _petSession) await refreshPoints();
       return earned;
     } catch (_) {
       return 0;
@@ -226,7 +364,7 @@ class AppState extends ChangeNotifier {
   bool get petBusy => _petBusy;
   String? get petError => _petError;
 
-  /// True once the wallet has been read from the server for this account.
+  /// True once this account has a server or saved balance.
   bool get petLoaded => _petLoaded;
   bool get hasPendingPasswordRecovery => _pendingRecoverySession != null;
 
@@ -500,7 +638,7 @@ class AppState extends ChangeNotifier {
       } else {
         _onlineSessions.clear();
       }
-      await refreshPoints(canCommit: canCommit);
+      if (_petGemsGateway == null) await refreshPoints(canCommit: canCommit);
     } on ClassesApiException catch (error) {
       if (canCommit()) {
         _errorMessage = _classesError = error.message;
@@ -644,7 +782,7 @@ class AppState extends ChangeNotifier {
         'p_longitude': null,
       },
     );
-    await refreshClasses();
+    await _refreshAfterTaskClaim();
   }
 
   Future<void> refreshPoints({bool Function()? canCommit}) async {
@@ -660,25 +798,14 @@ class AppState extends ChangeNotifier {
       _petError = null;
       notifyListeners();
       try {
-        await Future.wait<void>([
-          gateway.getGems().then((wallet) {
-            if (!current() || (canCommit != null && !canCommit())) return;
-            _petBalanceRevision++;
-            _points = wallet.balance;
-            _equippedOutfit = wallet.equippedOutfit;
-            _ownedOutfits = wallet.ownedOutfits;
-            _petLoaded = true;
-            notifyListeners();
-          }),
-          gateway.getCostumes().then(
-            (costumes) {
-              if (!current() || (canCommit != null && !canCommit())) return;
-              _costumes = costumes;
-            },
-            // A legacy catalog failure should not prevent balance updates.
-            onError: (Object _, StackTrace _) {},
-          ),
-        ]);
+        final wallet = await gateway.getGems();
+        if (!current() || (canCommit != null && !canCommit())) return;
+        _equippedOutfit = wallet.equippedOutfit;
+        _ownedOutfits = wallet.ownedOutfits;
+        _setPetBalance(wallet.balance);
+        final saved = _savePetWallet(userId);
+        notifyListeners();
+        await saved;
       } catch (error) {
         if (current()) {
           _petError = error.toString();
@@ -724,18 +851,20 @@ class AppState extends ChangeNotifier {
   Future<void> buyOutfit(String outfitId) async {
     final gateway = _petGemsGateway;
     if (gateway != null) {
+      final userId = activeUser?.id;
+      if (userId == null) return;
+      final session = _petSession;
       final PetWallet wallet;
       try {
         wallet = await gateway.buy(outfitId);
       } on PetGemsException catch (error) {
-        _refreshAfterConflict(error);
+        if (session == _petSession) _refreshAfterConflict(error);
         rethrow;
       }
-      _points = wallet.balance;
+      if (session != _petSession) return;
       _equippedOutfit = wallet.equippedOutfit;
       _ownedOutfits = {..._ownedOutfits, outfitId};
-      notifyListeners();
-      await refreshPoints();
+      await applyPackBalance(userId, wallet.balance);
       return;
     }
     await _requireClient().rpc('buy_outfit', params: {'p_outfit_id': outfitId});
@@ -751,21 +880,24 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> equipOutfit(String outfitId) async {
-    if (!_ownedOutfits.contains(outfitId)) return;
     final gateway = _petGemsGateway;
     if (gateway != null) {
+      final userId = activeUser?.id;
+      if (userId == null) return;
+      final session = _petSession;
       final PetWallet wallet;
       try {
         wallet = await gateway.equip(outfitId);
       } on PetGemsException catch (error) {
-        _refreshAfterConflict(error);
+        if (session == _petSession) _refreshAfterConflict(error);
         rethrow;
       }
-      _points = wallet.balance;
+      if (session != _petSession) return;
       _equippedOutfit = wallet.equippedOutfit;
-      notifyListeners();
+      await applyPackBalance(userId, wallet.balance);
       return;
     }
+    if (!_ownedOutfits.contains(outfitId)) return;
     await _requireClient().rpc(
       'equip_outfit',
       params: {'p_outfit_id': outfitId},
@@ -814,12 +946,19 @@ class AppState extends ChangeNotifier {
           // A nearby class may not be in its check-in window yet.
         }
       }
-      if (claimed) await refreshClasses();
+      if (claimed) await _refreshAfterTaskClaim();
     } on Object {
       // Location and network access are optional during foreground polling.
     } finally {
       _checkingNearbyTasks = false;
     }
+  }
+
+  Future<void> _refreshAfterTaskClaim() async {
+    await Future.wait([
+      refreshClasses(),
+      if (_petGemsGateway != null) refreshPoints(),
+    ]);
   }
 
   Future<void> _claimTask(
@@ -858,7 +997,7 @@ class AppState extends ChangeNotifier {
         return TaskClaimResult.sessionTooShort;
       }
       await _claimTask(task, null, null);
-      await refreshClasses();
+      await _refreshAfterTaskClaim();
       return TaskClaimResult.claimed;
     }
     if (task.kind != 'attend') {
@@ -894,7 +1033,7 @@ class AppState extends ChangeNotifier {
     );
     if (position.accuracy > 150 || meters > 150) return TaskClaimResult.tooFar;
     await _claimTask(task, position.latitude, position.longitude);
-    await refreshClasses();
+    await _refreshAfterTaskClaim();
     return TaskClaimResult.claimed;
   }
 
@@ -1233,10 +1372,8 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       // Fall through to clearing local state.
     }
-    _onlineSessions.clear();
-    _activeUser = null;
     _pendingRecoverySession = null;
-    notifyListeners();
+    await _applyUser(null);
   }
 
   /// Revokes the backend session on a best-effort basis, then always clears
@@ -1254,6 +1391,7 @@ class AppState extends ChangeNotifier {
         }
       }
       await _discardSession();
+      await _petCacheClear;
       _errorMessage = null;
     } finally {
       _setBusy(false);
@@ -1384,6 +1522,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _applyUser(User? user) async {
+    final previous = _activeUser;
     if (user == null) {
       _onlineSessions.clear();
       _activeUser = null;
@@ -1392,11 +1531,7 @@ class AppState extends ChangeNotifier {
       _classesError = null;
       _completionKeys = const {};
       _completionCounts = const {};
-      _points = 0;
-      _ownedOutfits = const {};
-      _equippedOutfit = null;
-      _costumes = const [];
-      _resetPetLoad();
+      _resetPetLoad(previous?.id);
       notifyListeners();
       return;
     }
@@ -1405,15 +1540,10 @@ class AppState extends ChangeNotifier {
     // User metadata gives the UI an immediate account while those records load.
     // Auth events for the same user (e.g. token refresh) keep the avatar so
     // it does not flash back to initials while the new URL loads.
-    final previous = _activeUser;
     final sameUser = previous?.id == user.id;
     if (!sameUser) {
       _resetProfileFetchState();
-      _points = 0;
-      _ownedOutfits = const {};
-      _equippedOutfit = null;
-      _costumes = const [];
-      _resetPetLoad();
+      _resetPetLoad(previous?.id);
     }
     _activeUser = UserAccount.fromSupabase(
       user,
@@ -1423,17 +1553,31 @@ class AppState extends ChangeNotifier {
     unawaited(_hydrateUserProfile(user));
     unawaited(refreshClasses());
     unawaited(refreshProfile());
-    if (!sameUser) unawaited(claimDailyLoginGems());
+    if (!sameUser) unawaited(loadPetScreen());
   }
 
-  /// Drops any in-flight wallet refresh so a previous account's response, or
-  /// its busy flag, cannot leak into the next session.
-  void _resetPetLoad() {
+  /// A late response from an earlier session cannot update this account.
+  void _resetPetLoad(String? previousUserId) {
+    _petSession++;
     _petRefreshId++;
     _petBalanceRevision++;
+    _points = 0;
+    _ownedOutfits = const {};
+    _equippedOutfit = null;
     _petBusy = false;
     _petLoaded = false;
     _petError = null;
+    _petLaunch = null;
+    _petLaunchFailed = false;
+    _petNextResetAt = null;
+    _petWalletRestored = false;
+    if (previousUserId != null) {
+      _petCacheClear = Future.wait<void>([
+        ?_petCacheClear,
+        PetOutfitCache.clear(previousUserId),
+        _clearPetCache(previousUserId),
+      ]);
+    }
   }
 
   void _resetProfileFetchState() {
@@ -1478,6 +1622,8 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _petSession++;
+    _petRefreshId++;
     _authSubscription?.cancel();
     _redirect.dispose();
     super.dispose();
