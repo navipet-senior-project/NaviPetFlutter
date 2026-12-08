@@ -48,7 +48,9 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
   late TimeOfDay _time;
   late TimeOfDay _endTime;
   late bool _isOnline;
-  late Color _color;
+
+  /// Saved or tapped color; null leaves an existing class uncolored.
+  Color? _color;
   bool _saving = false;
 
   static const _dayNames = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -81,11 +83,9 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
             minute: int.parse(endParts[1]),
           );
     _isOnline = course?.isOnline ?? false;
-    // Without a saved color, preselect what the calendar shows today.
     _color = course == null
         ? NaviColors.swatchBlue
-        : context.read<AppState>().classColors[course.id] ??
-              (_isOnline ? NaviColors.swatchBlue : NaviColors.swatchSun);
+        : context.read<AppState>().classColors[course.id];
     if (_isOnline) {
       _building.clear();
       _room.clear();
@@ -423,7 +423,10 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
   }
 
   Widget _swatch(Color color, String name) {
-    final selected = color == _color;
+    // Without a color, preselect what the calendar shows today.
+    final selected =
+        color ==
+        (_color ?? (_isOnline ? NaviColors.swatchBlue : NaviColors.swatchSun));
     return Semantics(
       button: true,
       selected: selected,

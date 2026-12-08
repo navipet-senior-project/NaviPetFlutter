@@ -178,6 +178,25 @@ void main() {
     expect(_selected(tester, 'Coral'), isTrue);
   });
 
+  testWidgets('saving without picking leaves an uncolored class uncolored', (
+    tester,
+  ) async {
+    final state = _FakeAppState();
+    await _pumpEditor(tester, state);
+    await tester.tap(find.text('Save class'));
+    await tester.pumpAndSettle();
+    expect(state.input, isNotNull);
+    expect(state.input?.color, isNull);
+  });
+
+  testWidgets('the unpicked default follows the online switch', (tester) async {
+    await _pumpEditor(tester, _FakeAppState());
+    expect(_selected(tester, 'Blue'), isTrue);
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    expect(_selected(tester, 'Sun'), isTrue);
+  });
+
   for (final (path, gateway) in [
     ('gateway', _FakeGateway()),
     ('Supabase', null),
