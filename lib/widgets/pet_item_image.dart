@@ -9,18 +9,23 @@ ImageProvider? petItemImageProvider(PetItem item) {
 }
 
 class PetItemImage extends StatelessWidget {
-  const PetItemImage({super.key, required this.item});
+  const PetItemImage({super.key, required this.item, this.onPet = false});
 
   final PetItem item;
 
+  /// A layer on the pet shows nothing, rather than an error icon, without art.
+  final bool onPet;
+
   @override
   Widget build(BuildContext context) {
-    const placeholder = Center(
-      child: Icon(
-        Icons.broken_image_outlined,
-        semanticLabel: 'Art unavailable',
-      ),
-    );
+    final Widget placeholder = onPet
+        ? const SizedBox.shrink()
+        : const Center(
+            child: Icon(
+              Icons.broken_image_outlined,
+              semanticLabel: 'Art unavailable',
+            ),
+          );
     final image = petItemImageProvider(item);
     if (image == null) return placeholder;
     return Image(

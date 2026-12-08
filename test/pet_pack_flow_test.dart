@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:navipet/data/auth_token_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:navipet/data/pet_item_catalog.dart';
@@ -12,6 +14,7 @@ import 'package:navipet/screens/pet_customization_screen.dart';
 import 'package:navipet/screens/pet_pack_screen.dart';
 import 'package:navipet/screens/pet_pack_reveal.dart';
 import 'package:navipet/widgets/pet_item_image.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _remoteHat = PetItem(
   'straw_hat',
@@ -32,13 +35,15 @@ class _Collection {
     (item) => item.id == 'graduation_cap',
   );
   List<PetItem>? catalogItems;
+  bool failEquip = false;
+  Completer<void>? equipGate;
   int balance = 400;
   int unopened = 0;
   final owned = <String>{'grad_cap'};
   final equipped = <String, String>{};
   final calls = <String>[];
 
-  http.Response respond(http.Request request) {
+  Future<http.Response> respond(http.Request request) async {
     expect(request.headers['Authorization'], 'Bearer test-token');
     final route = '${request.method} ${request.url.path}';
     calls.add(route);
@@ -103,6 +108,8 @@ class _Collection {
           'balance': balance,
         });
       case 'PUT /pet/wardrobe':
+        await equipGate?.future;
+        if (failEquip) return http.Response('', 500);
         expect(jsonDecode(request.body), {
           'category': 'hats',
           'itemId': item.id,
@@ -132,7 +139,251 @@ HttpPetPackService _serviceFor(_Collection collection) {
   );
 }
 
+Finder _tile(String id) => find.byKey(ValueKey('closet-item-$id'));
+
+Finder _worn(String id) =>
+    find.descendant(of: _tile(id), matching: find.byIcon(Icons.check_rounded));
+
 void main() {
+  for (final failEquip in [false, true]) {
+    testWidgets(
+      'Reopened closet handles a pending outfit save (fails: $failEquip)',
+      (tester) async {
+        final gate = Completer<void>();
+        final collection = _Collection()
+          ..owned.add('graduation_cap')
+          ..equipGate = gate
+          ..failEquip = failEquip;
+        Widget closet() => MaterialApp(
+          home: PetCustomizationScreen(
+            wardrobe: true,
+            service: _serviceFor(collection),
+          ),
+        );
+
+        await tester.pumpWidget(closet());
+        await tester.pumpAndSettle();
+        await tester.tap(_tile('graduation_cap'));
+        await tester.pump();
+        expect(collection.calls, contains('PUT /pet/wardrobe'));
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        collection.calls.clear();
+        await tester.pumpWidget(closet());
+        await tester.pump(const Duration(milliseconds: 100));
+        // The new screen waits for the save: nothing to tap, nothing stale.
+        expect(_tile('graduation_cap'), findsNothing);
+        expect(collection.calls, isNot(contains('GET /pet/packs')));
+
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(
+          _worn('graduation_cap'),
+          failEquip ? findsNothing : findsOneWidget,
+        );
+        expect(find.text('Refresh'), findsNothing);
+        expect(tester.takeException(), isNull);
+
+        if (failEquip) {
+          collection.failEquip = false;
+          await tester.tap(_tile('graduation_cap'));
+          await tester.pumpAndSettle();
+          expect(_worn('graduation_cap'), findsOneWidget);
+        }
+      },
+    );
+  }
+
+  testWidgets('Closet grid scrolls under a pet preview that stays put', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final collection = _Collection();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PetCustomizationScreen(
+          wardrobe: true,
+          service: _serviceFor(collection),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Clothes slot, change'));
+    await tester.pumpAndSettle();
+    expect(_tile('fih_calling_tee'), findsOneWidget);
+
+    // Locked items do nothing.
+    await tester.tap(_tile('fih_calling_tee'));
+    await tester.pumpAndSettle();
+    expect(collection.calls, isNot(contains('PUT /pet/wardrobe')));
+
+    final preview = find.byKey(const ValueKey('closet-preview'));
+    final before = tester.getRect(preview);
+    final tileBefore = tester.getTopLeft(_tile('fih_calling_tee')).dy;
+    await tester.drag(_tile('fih_calling_tee'), const Offset(0, -150));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(preview), before);
+    expect(
+      tester.getTopLeft(_tile('fih_calling_tee')).dy,
+      lessThan(tileBefore),
+    );
+  });
+
+  testWidgets('Closet fits at 320×568 with 2× text', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: PetCustomizationScreen(
+          wardrobe: true,
+          service: _serviceFor(_Collection()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final balance = tester.renderObject<RenderBox>(find.text('400 gems'));
+    expect(
+      balance.size.height,
+      greaterThanOrEqualTo(balance.getMaxIntrinsicHeight(double.infinity)),
+      reason: 'the balance is clipped',
+    );
+    for (final tab in ['Hats', 'Clothes', 'Accessories']) {
+      await tester.tap(find.text(tab));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Locked items come from ripping packs'),
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('Closet takes the keyboard and survives an error in landscape', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(568, 320));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: PetCustomizationScreen(
+          wardrobe: true,
+          service: _serviceFor(_Collection()..failEquip = true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final preview = find.byKey(const ValueKey('closet-preview'));
+    final before = tester.getRect(preview);
+    await tester.scrollUntilVisible(
+      _tile('grad_cap'),
+      80,
+      scrollable: find.byType(Scrollable).first,
+    );
+    Focus.of(
+      tester.element(
+        find.descendant(of: _tile('grad_cap'), matching: find.byType(Column)),
+      ),
+    ).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(preview), before);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+    await tester.pumpAndSettle();
+    expect(find.text('Refresh'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('A failed save stays visible in a scrolled grid', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(667, 375));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PetCustomizationScreen(
+          wardrobe: true,
+          service: _serviceFor(_Collection()..failEquip = true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Scroll the top of the grid away, then tap what is left of the first tile.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -100));
+    await tester.pumpAndSettle();
+    await tester.tapAt(
+      tester.getBottomLeft(_tile('grad_cap')) + const Offset(30, -12),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Refresh').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('Closet slots stay 48px wide on a small phone', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(padding: const EdgeInsets.only(top: 20)),
+          child: child!,
+        ),
+        home: PetCustomizationScreen(
+          wardrobe: true,
+          service: _serviceFor(_Collection()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final slot = find
+        .descendant(
+          of: find.bySemanticsLabel('Hat slot, change'),
+          matching: find.byType(InkWell),
+        )
+        .first;
+    expect(tester.getRect(slot).width, greaterThanOrEqualTo(48));
+  });
+
+  test('A worn server item stays listed when the catalog fails', () async {
+    SharedPreferences.setMockInitialValues({});
+    final collection = _Collection()
+      ..owned.add(_remoteHat.id)
+      ..equipped['hats'] = _remoteHat.id
+      ..catalogItems = [_remoteHat];
+    HttpPetPackService service() {
+      final client = MockClient((request) async => collection.respond(request));
+      addTearDown(client.close);
+      return HttpPetPackService(
+        baseUrl: 'https://backend.example',
+        supabaseUrl: 'https://database.example',
+        supabasePublishableKey: 'test-key',
+        auth: _Token(),
+        client: client,
+        userId: 'catalog-down',
+      );
+    }
+
+    await service().load();
+    collection.catalogItems = null;
+    final state = await service().load();
+    final item = state.catalog.items.singleWhere((i) => i.id == _remoteHat.id);
+    expect(item.rarity, PetRarity.epic);
+    expect(item.imageUrl, _remoteHat.imageUrl);
+  });
+
   test(
     'Catalog metadata keeps bundled art and the roll decides rarity',
     () async {
@@ -241,15 +492,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(_remoteHat.name), findsOneWidget);
     expect(find.text('Graduation Cap'), findsOneWidget);
-    final hatCard = find
-        .ancestor(
-          of: find.text(_remoteHat.name),
-          matching: find.byWidgetPredicate((widget) => widget is Row),
-        )
-        .first;
-    await tester.tap(find.descendant(of: hatCard, matching: find.text('Wear')));
+    await tester.tap(_tile(_remoteHat.id));
     await tester.pumpAndSettle();
-    expect(find.text('Wearing'), findsOneWidget);
+    expect(_worn(_remoteHat.id), findsOneWidget);
     expect(collection.equipped['hats'], _remoteHat.id);
   });
   for (final (name, count, duplicate) in [
@@ -633,18 +878,18 @@ void main() {
     expect(find.text('Shades'), findsOneWidget);
     await tester.tap(find.text('Hats'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Wear'));
+    await tester.tap(_tile('graduation_cap'));
     await tester.pumpAndSettle();
-    expect(find.text('Wearing'), findsOneWidget);
+    expect(_worn('graduation_cap'), findsOneWidget);
 
     router.go('/pet/pack');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Customize'));
     await tester.pumpAndSettle();
-    expect(find.text('Wearing'), findsOneWidget);
-    await tester.tap(find.text('Remove'));
+    expect(_worn('graduation_cap'), findsOneWidget);
+    await tester.tap(_tile('graduation_cap'));
     await tester.pumpAndSettle();
-    expect(find.text('Wear'), findsOneWidget);
+    expect(_worn('graduation_cap'), findsNothing);
     expect(
       collection.calls,
       containsAllInOrder([
