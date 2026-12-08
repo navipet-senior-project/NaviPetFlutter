@@ -35,6 +35,10 @@ class PetOutfitCache {
               PetItemCategory.values.byName(item['category'] as String),
               item['asset'] as String?,
               imageUrl: item['imageUrl'] as String?,
+              // Absent in outfits stored by earlier builds.
+              rarity: PetRarity.values.byName(
+                item['rarity'] as String? ?? 'common',
+              ),
             ),
         ]);
       }
@@ -62,6 +66,7 @@ class PetOutfitCache {
               'category': item.category.name,
               'asset': item.asset,
               'imageUrl': item.imageUrl,
+              'rarity': item.rarity.name,
             },
         ]),
       );

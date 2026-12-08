@@ -22,7 +22,7 @@ const _slotLabels = {
 };
 
 Color _chipColor(PetRarity rarity) => switch (rarity) {
-  PetRarity.common => const Color(0xFFE6F3FF),
+  PetRarity.common => NaviColors.shallows,
   PetRarity.uncommon => const Color(0xFFBFEBD6),
   PetRarity.rare => const Color(0xFFBCD3F7),
   PetRarity.epic => const Color(0xFFDCCFF7),
@@ -102,32 +102,42 @@ class _PetClosetState extends State<PetCloset> {
           ),
         );
         final pinTabs = height >= (sideBySide ? 150 : 240);
+        final grid = CustomScrollView(
+          key: PageStorageKey(_category),
+          slivers: [
+            if (!pinTabs) SliverToBoxAdapter(child: tabs),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+              sliver: SliverGrid.count(
+                crossAxisCount: largeText ? 2 : 3,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                children: [for (final item in items) _tile(item)],
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+              sliver: SliverToBoxAdapter(child: _packsLink()),
+            ),
+          ],
+        );
         final browser = Column(
           children: [
             if (pinTabs) tabs,
             Expanded(
-              child: CustomScrollView(
-                key: PageStorageKey(_category),
-                slivers: [
-                  if (!pinTabs) SliverToBoxAdapter(child: tabs),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  grid,
+                  // Floats over the grid so a failed save shows at any scroll.
                   if (widget.banner case final banner?)
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                      sliver: SliverToBoxAdapter(child: banner),
+                    Align(
+                      alignment: Alignment.bottomCenter,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                        child: banner,
+                      ),
                     ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-                    sliver: SliverGrid.count(
-                      crossAxisCount: largeText ? 2 : 3,
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                      children: [for (final item in items) _tile(item)],
-                    ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
-                    sliver: SliverToBoxAdapter(child: _packsLink()),
-                  ),
                 ],
               ),
             ),
@@ -153,6 +163,9 @@ class _PetClosetState extends State<PetCloset> {
   }
 
   Widget _preview(double height) {
+    // Short previews tighten the slot column so it is not scaled below 48px.
+    final short = height < 190;
+    final inset = short ? 4.0 : 8.0;
     final state = widget.state;
     final worn = state.catalog.equippedItems(state.equipped.values).toList();
     return Container(
@@ -196,9 +209,9 @@ class _PetClosetState extends State<PetCloset> {
               ),
             ),
             Positioned(
-              top: 8,
+              top: inset,
               right: 8,
-              bottom: 8,
+              bottom: inset,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.topRight,
@@ -208,6 +221,7 @@ class _PetClosetState extends State<PetCloset> {
                       _slot(
                         category,
                         worn.where((i) => i.category == category).firstOrNull,
+                        gap: short ? 3 : 8,
                       ),
                   ],
                 ),
@@ -219,7 +233,11 @@ class _PetClosetState extends State<PetCloset> {
     );
   }
 
-  Widget _slot(PetItemCategory category, PetItem? worn) => Semantics(
+  Widget _slot(
+    PetItemCategory category,
+    PetItem? worn, {
+    required double gap,
+  }) => Semantics(
     button: true,
     label: _slotLabels[category],
     excludeSemantics: true,
@@ -230,7 +248,7 @@ class _PetClosetState extends State<PetCloset> {
       child: Container(
         width: 48,
         height: 48,
-        margin: const EdgeInsets.only(bottom: 8),
+        margin: EdgeInsets.only(bottom: gap),
         padding: const EdgeInsets.all(5),
         decoration: Sticker.box(color: NaviColors.paper, radius: 14, depth: 3),
         child: worn == null
@@ -373,7 +391,7 @@ class _PetClosetState extends State<PetCloset> {
                     height: 22,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: worn ? const Color(0xFF2BC48A) : NaviColors.white,
+                      color: worn ? NaviColors.kelp : NaviColors.white,
                       border: Border.all(color: NaviColors.ink, width: 2.5),
                     ),
                     child: Icon(
@@ -473,7 +491,6 @@ class _TabIcon extends CustomPainter {
       canvas.drawPath(path, ink);
     }
 
-    const coral = Color(0xFFFF7A59);
     RRect box(double x, double y, double w, double h, double r) =>
         RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), Radius.circular(r));
     switch (category) {
@@ -484,7 +501,7 @@ class _TabIcon extends CustomPainter {
             ..cubicTo(10, 26, 19, 16, 32, 16)
             ..cubicTo(45, 16, 54, 26, 54, 44)
             ..close(),
-          coral,
+          NaviColors.coral,
         );
         shape(Path()..addRRect(box(8, 42, 48, 10, 4)), NaviColors.gold);
         shape(
@@ -507,7 +524,7 @@ class _TabIcon extends CustomPainter {
             ..cubicTo(42, 15, 38, 17, 32, 17)
             ..cubicTo(26, 17, 22, 15, 20, 10)
             ..close(),
-          coral,
+          NaviColors.coral,
         );
       case PetItemCategory.accessories:
         const lens = Color(0xFF2A3F66);

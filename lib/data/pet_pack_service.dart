@@ -151,12 +151,16 @@ class HttpPetPackService implements PetPackService {
         ..clear()
         ..addEntries(saved.map((item) => MapEntry(item.category, item.id)));
     }
+    // A worn item the catalog could not list must still be shown and removable.
+    final unlisted = items.where((item) => catalog.findItem(item.id) == null);
     return PetPackState(
       data['balance'] as int,
       data['unopened'] as int,
       (data['owned'] as List).cast<String>().toSet(),
       equipped,
-      catalog: catalog,
+      catalog: unlisted.isEmpty
+          ? catalog
+          : PetPackCatalog([...catalog.items, ...unlisted], catalog.tiers),
       packPrices: switch (data['packPrices']) {
         {'1': final int one, '5': final int five, '10': final int ten}
             when one > 0 && five > 0 && ten > 0 =>
@@ -337,19 +341,29 @@ class HttpPetPackService implements PetPackService {
   }
 
   Future<void> _saveEquip(PetItem item, bool wearing) async {
-    if (wearing) {
-      await _request(
-        'PUT',
-        '/pet/wardrobe',
-        body: {'itemId': item.id, 'category': item.category.name},
-      );
-    } else {
-      await _request(
-        'DELETE',
-        '/pet/wardrobe/${item.category.name}/${item.id}',
-      );
-    }
     final user = userId;
+    try {
+      if (wearing) {
+        await _request(
+          'PUT',
+          '/pet/wardrobe',
+          body: {'itemId': item.id, 'category': item.category.name},
+        );
+      } else {
+        await _request(
+          'DELETE',
+          '/pet/wardrobe/${item.category.name}/${item.id}',
+        );
+      }
+    } catch (_) {
+      // The server may have applied the change before the reply was lost.
+      final cached = user == null ? null : PetOutfitCache.latest(user);
+      if (cached != null) {
+        unawaited(PetOutfitCache.save(user!, cached, confirmed: false));
+      }
+      _revisions[userId] = _outfitRevision + 1;
+      rethrow;
+    }
     Future<void>? persist;
     if (user != null) {
       final outfit =

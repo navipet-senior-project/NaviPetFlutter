@@ -14,6 +14,7 @@ import 'package:navipet/screens/pet_customization_screen.dart';
 import 'package:navipet/screens/pet_pack_screen.dart';
 import 'package:navipet/screens/pet_pack_reveal.dart';
 import 'package:navipet/widgets/pet_item_image.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _remoteHat = PetItem(
   'straw_hat',
@@ -305,6 +306,82 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Refresh'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('A failed save stays visible in a scrolled grid', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(667, 375));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PetCustomizationScreen(
+          wardrobe: true,
+          service: _serviceFor(_Collection()..failEquip = true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Scroll the top of the grid away, then tap what is left of the first tile.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -100));
+    await tester.pumpAndSettle();
+    await tester.tapAt(
+      tester.getBottomLeft(_tile('grad_cap')) + const Offset(30, -12),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Refresh').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('Closet slots stay 48px wide on a small phone', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(padding: const EdgeInsets.only(top: 20)),
+          child: child!,
+        ),
+        home: PetCustomizationScreen(
+          wardrobe: true,
+          service: _serviceFor(_Collection()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final slot = find
+        .descendant(
+          of: find.bySemanticsLabel('Hat slot, change'),
+          matching: find.byType(InkWell),
+        )
+        .first;
+    expect(tester.getRect(slot).width, greaterThanOrEqualTo(48));
+  });
+
+  test('A worn server item stays listed when the catalog fails', () async {
+    SharedPreferences.setMockInitialValues({});
+    final collection = _Collection()
+      ..owned.add(_remoteHat.id)
+      ..equipped['hats'] = _remoteHat.id
+      ..catalogItems = [_remoteHat];
+    HttpPetPackService service() {
+      final client = MockClient((request) async => collection.respond(request));
+      addTearDown(client.close);
+      return HttpPetPackService(
+        baseUrl: 'https://backend.example',
+        supabaseUrl: 'https://database.example',
+        supabasePublishableKey: 'test-key',
+        auth: _Token(),
+        client: client,
+        userId: 'catalog-down',
+      );
+    }
+
+    await service().load();
+    collection.catalogItems = null;
+    final state = await service().load();
+    final item = state.catalog.items.singleWhere((i) => i.id == _remoteHat.id);
+    expect(item.rarity, PetRarity.epic);
+    expect(item.imageUrl, _remoteHat.imageUrl);
   });
 
   test(

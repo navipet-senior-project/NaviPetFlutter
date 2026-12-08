@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:navipet/data/auth_token_provider.dart';
 import 'package:navipet/data/pet_item_catalog.dart';
+import 'package:navipet/data/pet_outfit_cache.dart';
 import 'package:navipet/data/pet_pack_service.dart';
 import 'package:navipet/widgets/pet_outfit_layers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -64,6 +65,51 @@ List<ImageProvider> _art(WidgetTester tester) => [
 const _lbCap = AssetImage('assets/images/pet_items/navipet-5.png');
 
 void main() {
+  test(
+    'A save with a lost reply makes the next visit ask the server',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final service = HttpPetPackService(
+        baseUrl: 'https://backend.example',
+        supabaseUrl: 'https://database.example',
+        supabasePublishableKey: 'test-key',
+        auth: _Token(),
+        userId: 'lost-reply',
+        client: MockClient((request) async {
+          if (request.method == 'PUT') throw http.ClientException('dropped');
+          return http.Response(
+            '{"equipped":[{"category":"hats","outfit_id":"lb_cap"}]}',
+            200,
+          );
+        }),
+      );
+      await service.loadOutfit();
+      expect(PetOutfitCache.confirmed('lost-reply'), isNotNull);
+      await expectLater(
+        service.equip(
+          const PetPackCatalog.bundled().findItem('cowboy_hat')!,
+          wearing: true,
+        ),
+        throwsA(isA<http.ClientException>()),
+      );
+      expect(PetOutfitCache.confirmed('lost-reply'), isNull);
+      expect(PetOutfitCache.latest('lost-reply')!.single.id, 'lb_cap');
+    },
+  );
+
+  testWidgets('Missing server art draws nothing on the pet', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Stack(
+          children: petOutfitLayers(const [
+            PetItem('gone', 'Gone', PetItemCategory.hats, null),
+          ]).toList(),
+        ),
+      ),
+    );
+    expect(find.byType(Icon), findsNothing);
+  });
+
   test('A save before the first load updates the stored outfit', () async {
     SharedPreferences.setMockInitialValues({
       'pet_outfit.save-first':

@@ -20,6 +20,7 @@ import 'data/mapbox_navigation_service.dart';
 import 'data/navigation_flow_controller.dart';
 import 'data/navigation_flow_state.dart';
 import 'data/navigation_models.dart';
+import 'data/pet_outfit_cache.dart';
 import 'data/profile_gateway.dart';
 import 'data/pet_gems_gateway.dart';
 import 'data/recent_searches_gateway.dart';
@@ -46,6 +47,9 @@ Future<void> main() async {
     );
     supabase = Supabase.instance.client;
   }
+  // So the first Pet Home frame already has the stored outfit.
+  final signedIn = supabase?.auth.currentSession?.user.id;
+  if (signedIn != null) await PetOutfitCache.stored(signedIn);
 
   final registrationGateway = AppConfig.hasBackend
       ? HttpRegistrationGateway(baseUrl: AppConfig.backendBaseUrl)

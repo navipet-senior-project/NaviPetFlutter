@@ -13,7 +13,9 @@ Iterable<Widget> petOutfitLayers(Iterable<PetItem> equipped) sync* {
     PetItemCategory.accessories,
   ]) {
     for (final item in equipped) {
-      if (item.category == category) yield PetItemImage(item: item);
+      if (item.category == category) {
+        yield PetItemImage(item: item, onPet: true);
+      }
     }
   }
 }
