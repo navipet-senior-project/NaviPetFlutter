@@ -291,24 +291,30 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
         : gems == null
         ? 'Gems unavailable'
         : '$gems gems',
-    child: Container(
-      constraints: const BoxConstraints(minHeight: 56),
-      margin: const EdgeInsets.only(bottom: 3),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: _hudDecoration(),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const GemIcon(),
-          const SizedBox(width: 5),
-          if (loading)
-            const SizedBox.square(
-              dimension: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          else
-            Text(gems?.toString() ?? '—', style: NaviText.display(16)),
-        ],
+    button: true,
+    hint: 'Tap to refresh gems',
+    child: InkWell(
+      onTap: () => context.read<AppState>().refreshPetScreenOnTap(),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        margin: const EdgeInsets.only(bottom: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: _hudDecoration(),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const GemIcon(),
+            const SizedBox(width: 5),
+            if (loading)
+              const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else
+              Text(gems?.toString() ?? '—', style: NaviText.display(16)),
+          ],
+        ),
       ),
     ),
   );
@@ -323,7 +329,7 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
       label: 'NaviPet shark',
       hint: 'Tap to refresh gems',
       child: GestureDetector(
-        onTap: () => context.read<AppState>().refreshPoints(),
+        onTap: () => context.read<AppState>().refreshPetScreenOnTap(),
         child: SizedBox.square(
           key: const ValueKey('pet-mascot'),
           dimension: height,
@@ -332,9 +338,7 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
               fit: StackFit.expand,
               children: [
                 _BlinkingPet(height: height),
-                PetHomeOutfit(
-                  key: ValueKey(context.watch<AppState>().activeUser?.id),
-                ),
+                PetHomeOutfit(userId: context.watch<AppState>().activeUser?.id),
               ],
             ),
           ),

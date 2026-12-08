@@ -24,6 +24,9 @@ class SupabaseAuthTokenProvider implements AuthTokenProvider {
   final GoTrueClient _auth;
   final String? userId;
 
+  SupabaseAuthTokenProvider forUser(String userId) =>
+      SupabaseAuthTokenProvider(_auth, userId: userId);
+
   bool get isCurrentUser =>
       userId == null || _auth.currentSession?.user.id == userId;
 

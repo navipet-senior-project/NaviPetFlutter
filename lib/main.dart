@@ -154,12 +154,13 @@ class _NaviPetAppState extends State<NaviPetApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final wasForeground = _foreground;
     _foreground = state == AppLifecycleState.resumed;
     if (state == AppLifecycleState.resumed) {
       unawaited(widget.appState.refreshProfile(maxAge: _avatarUrlMaxAge));
       unawaited(widget.appState.refreshClasses().catchError((Object _) {}));
       unawaited(widget.appState.completeNearbyTasks());
-      unawaited(widget.appState.claimDailyLoginGems());
+      if (!wasForeground) unawaited(widget.appState.loadPetScreen());
     }
   }
 

@@ -149,17 +149,7 @@ class PetPackCatalog {
   const PetPackCatalog.bundled() : items = petItemCatalog, _tiers = null;
 
   factory PetPackCatalog.fromJson(Map<String, dynamic> data) => PetPackCatalog(
-    List.unmodifiable([
-      for (final item in data['items'] as List)
-        PetItem(
-          item['itemId'] as String,
-          item['name'] as String,
-          PetItemCategory.values.byName(item['category'] as String),
-          _bundledItem(item['itemId'] as String)?.asset,
-          rarity: PetRarity.values.byName(item['rarity'] as String),
-          imageUrl: item['imageUrl'] as String,
-        ),
-    ]),
+    _itemsFromJson(data['items'] as List),
     List.unmodifiable([
       for (final tier in data['tiers'] as List)
         PetPackTier(
@@ -170,6 +160,22 @@ class PetPackCatalog {
         ),
     ]),
   );
+
+  factory PetPackCatalog.fromItemsJson(List<dynamic> items) =>
+      PetPackCatalog(_itemsFromJson(items), const []);
+
+  static List<PetItem> _itemsFromJson(List<dynamic> items) =>
+      List.unmodifiable([
+        for (final item in items)
+          PetItem(
+            item['itemId'] as String,
+            item['name'] as String,
+            PetItemCategory.values.byName(item['category'] as String),
+            _bundledItem(item['itemId'] as String)?.asset,
+            rarity: PetRarity.values.byName(item['rarity'] as String),
+            imageUrl: item['imageUrl'] as String,
+          ),
+      ]);
 
   final List<PetItem> items;
   final List<PetPackTier>? _tiers;

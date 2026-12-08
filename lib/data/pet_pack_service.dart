@@ -76,7 +76,8 @@ class HttpPetPackService implements PetPackService {
        // ignore: prefer_initializing_formals
        _auth = auth,
        // ignore: prefer_initializing_formals
-       _client = client;
+       _client = client,
+       _cacheGeneration = PetOutfitCache.generation(userId);
 
   /// Whose outfit to cache; null caches nothing.
   final String? userId;
@@ -86,11 +87,10 @@ class HttpPetPackService implements PetPackService {
   final AuthTokenProvider _auth;
   final http.Client? _client;
   PetPackCatalog? _catalog;
-  static final wardrobeChanges = ValueNotifier(0);
+  final int _cacheGeneration;
   // Shared by every instance: a screen opened mid-save must not read, or
   // change, the outfit from before that save.
   static final _pendingSaves = <String?, Future<void>>{};
-  static final _pendingOutfitReads = <String, Future<List<PetItem>>>{};
   static final _revisions = <String?, int>{};
 
   int get _outfitRevision => _revisions[userId] ?? 0;
@@ -142,6 +142,7 @@ class HttpPetPackService implements PetPackService {
     while (_pendingSave != null) {
       await _pendingSave;
     }
+    _checkAccount();
     if (revision == _outfitRevision) {
       _remember(items, equipped.length);
     } else {
@@ -187,37 +188,6 @@ class HttpPetPackService implements PetPackService {
     return _catalog ?? const PetPackCatalog.bundled();
   }
 
-  Future<List<PetItem>> loadOutfit() {
-    final user = userId;
-    if (user == null) return _loadOutfit();
-    return _pendingOutfitReads[user] ??= _loadOutfit().whenComplete(() {
-      _pendingOutfitReads.remove(user);
-    });
-  }
-
-  Future<List<PetItem>> _loadOutfit() async {
-    while (_pendingSave != null) {
-      await _pendingSave;
-    }
-    final revision = _outfitRevision;
-    final data = await _request('GET', '/pet/wardrobe');
-    final ids = _equipped(data).values;
-    var catalog = _catalog ?? const PetPackCatalog.bundled();
-    if (revision == _outfitRevision &&
-        ids.any((id) => catalog.findItem(id) == null)) {
-      catalog = await loadCatalog();
-    }
-    final items = await _resolveOutfit(catalog, ids);
-    while (_pendingSave != null) {
-      await _pendingSave;
-    }
-    if (revision != _outfitRevision) {
-      return _confirmedOutfit ?? _loadOutfit();
-    }
-    _remember(items, ids.length);
-    return items;
-  }
-
   Future<List<PetItem>> _resolveOutfit(
     PetPackCatalog catalog,
     Iterable<String> ids,
@@ -242,7 +212,6 @@ class HttpPetPackService implements PetPackService {
           confirmed: items.length == equippedCount,
         ),
       );
-      wardrobeChanges.value++;
     }
   }
 
@@ -357,6 +326,7 @@ class HttpPetPackService implements PetPackService {
       }
     } catch (_) {
       // The server may have applied the change before the reply was lost.
+      _checkAccount();
       final cached = user == null ? null : PetOutfitCache.latest(user);
       if (cached != null) {
         unawaited(PetOutfitCache.save(user!, cached, confirmed: false));
@@ -364,10 +334,12 @@ class HttpPetPackService implements PetPackService {
       _revisions[userId] = _outfitRevision + 1;
       rethrow;
     }
-    Future<void>? persist;
+    _checkAccount();
+    Future<bool>? persist;
     if (user != null) {
       final outfit =
           PetOutfitCache.latest(user) ?? await PetOutfitCache.stored(user);
+      _checkAccount();
       persist = PetOutfitCache.save(user, [
         ...outfit.where(
           (worn) =>
@@ -378,8 +350,15 @@ class HttpPetPackService implements PetPackService {
       ], confirmed: _confirmedOutfit != null);
     }
     _revisions[userId] = _outfitRevision + 1;
-    wardrobeChanges.value++;
     await persist;
+  }
+
+  void _checkAccount() {
+    final auth = _auth;
+    if (_cacheGeneration != PetOutfitCache.generation(userId) ||
+        (auth is SupabaseAuthTokenProvider && !auth.isCurrentUser)) {
+      throw const PackProblem('Sign in to use pet packs.');
+    }
   }
 
   Future<Map<String, dynamic>> _request(
@@ -391,11 +370,10 @@ class HttpPetPackService implements PetPackService {
     final client = _client ?? http.Client();
     try {
       Future<http.Response> send({bool refresh = false}) async {
-        final auth = _auth;
-        final token = await auth.token(forceRefresh: refresh);
-        if (token == null ||
-            token.isEmpty ||
-            (auth is SupabaseAuthTokenProvider && !auth.isCurrentUser)) {
+        _checkAccount();
+        final token = await _auth.token(forceRefresh: refresh);
+        _checkAccount();
+        if (token == null || token.isEmpty) {
           throw const PackProblem('Sign in to use pet packs.');
         }
         final baseUrl = useSupabase ? _supabaseUrl : _baseUrl;
@@ -415,6 +393,7 @@ class HttpPetPackService implements PetPackService {
 
       var response = await send();
       if (response.statusCode == 401) response = await send(refresh: true);
+      _checkAccount();
       if (response.statusCode == 401) {
         throw const PackProblem('Sign in to use pet packs.');
       }

@@ -4,29 +4,31 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'auth_token_provider.dart';
+import 'pet_item_catalog.dart';
 
-class PetCostume {
-  const PetCostume({
-    required this.id,
-    required this.name,
-    required this.price,
-    required this.assetReference,
-    required this.owned,
+class PetScreenData {
+  const PetScreenData({
+    required this.nextResetAt,
+    this.dailyLoginEarned,
+    this.balance,
+    this.equippedIds,
+    this.catalog,
+    this.hasErrors = false,
   });
 
-  final String id;
-  final String name;
-  final int price;
-  final String assetReference;
-  final bool owned;
+  final DateTime nextResetAt;
+  final int? dailyLoginEarned;
+  final int? balance;
+  final List<String>? equippedIds;
+  final PetPackCatalog? catalog;
+  final bool hasErrors;
 
-  factory PetCostume.fromJson(Map<String, dynamic> json) => PetCostume(
-    id: json['id'] as String,
-    name: json['name'] as String,
-    price: (json['price'] as num).toInt(),
-    assetReference: json['assetReference'] as String,
-    owned: json['owned'] as bool,
-  );
+  bool get isComplete =>
+      !hasErrors &&
+      dailyLoginEarned != null &&
+      balance != null &&
+      equippedIds != null &&
+      catalog != null;
 }
 
 class PetWallet {
@@ -54,10 +56,9 @@ class PetGemsException implements Exception {
 
 abstract interface class PetGemsGateway {
   Future<PetWallet> getGems();
-  Future<List<PetCostume>> getCostumes();
+  Future<PetScreenData> openPetScreen(String userId);
   Future<PetWallet> buy(String outfitId, {bool equip = false});
   Future<PetWallet> equip(String outfitId);
-  Future<int> claimDailyLogin();
   Future<String> startNavigation(
     String destinationId,
     double latitude,
@@ -89,15 +90,39 @@ class HttpPetGemsGateway implements PetGemsGateway {
       _request('GET', '/pet/gems', PetWallet.fromJson);
 
   @override
-  Future<List<PetCostume>> getCostumes() async {
-    return _request(
-      'GET',
-      '/pet/costumes',
-      (data) => (data['costumes'] as List)
-          .map((item) => PetCostume.fromJson(item as Map<String, dynamic>))
-          .toList(),
-    );
-  }
+  Future<PetScreenData> openPetScreen(String userId) => _request(
+    'POST',
+    '/graphql/pet-screen',
+    (envelope) {
+      final data = (envelope['data'] as Map)['openPetScreen'] as Map;
+      final catalog = data['catalog'] as Map?;
+      final wardrobe = data['wardrobe'] as List?;
+      return PetScreenData(
+        nextResetAt: DateTime.parse(data['nextResetAt'] as String),
+        dailyLoginEarned: data['dailyLoginEarned'] as int?,
+        balance: (data['wallet'] as Map?)?['balance'] as int?,
+        equippedIds: wardrobe?.map((row) => row['itemId'] as String).toList(),
+        catalog: catalog == null
+            ? null
+            : PetPackCatalog.fromItemsJson(catalog['items'] as List),
+        hasErrors: (envelope['errors'] as List?)?.isNotEmpty ?? false,
+      );
+    },
+    userId: userId,
+    body: const {
+      'query': '''
+        mutation {
+          openPetScreen {
+            dailyLoginEarned
+            nextResetAt
+            wallet { balance }
+            wardrobe { itemId }
+            catalog { items { itemId name category rarity imageUrl } }
+          }
+        }
+      ''',
+    },
+  );
 
   @override
   Future<PetWallet> buy(String outfitId, {bool equip = false}) async {
@@ -116,15 +141,6 @@ class HttpPetGemsGateway implements PetGemsGateway {
       '/pet/costumes/equip',
       _balanceOnly,
       body: {'outfitId': outfitId},
-    );
-  }
-
-  @override
-  Future<int> claimDailyLogin() async {
-    return _request(
-      'POST',
-      '/pet/rewards/daily-login',
-      (data) => (data['earned'] as num).toInt(),
     );
   }
 
@@ -172,10 +188,17 @@ class HttpPetGemsGateway implements PetGemsGateway {
     String path,
     T Function(Map<String, dynamic> data) parse, {
     Map<String, dynamic>? body,
+    String? userId,
   }) async {
+    final provider = _auth;
+    final auth = userId != null && provider is SupabaseAuthTokenProvider
+        ? provider.forUser(userId)
+        : provider;
     Future<http.Response> send(bool refresh) async {
-      final token = await _auth.token(forceRefresh: refresh);
-      if (token == null || token.isEmpty) {
+      final token = await auth.token(forceRefresh: refresh);
+      if (token == null ||
+          token.isEmpty ||
+          (auth is SupabaseAuthTokenProvider && !auth.isCurrentUser)) {
         throw const PetGemsException('Sign in to use pet gems.', 401);
       }
       final request = http.Request(method, Uri.parse('$_baseUrl$path'))

@@ -24,37 +24,137 @@ http.Response _json(Object value, int status) =>
     http.Response(jsonEncode(value), status);
 
 void main() {
-  test('fetches wallet and catalogue with the user token', () async {
-    final paths = <String>[];
+  test('fetches only the REST wallet with the user token', () async {
     final gateway = HttpPetGemsGateway(
       baseUrl: 'https://api.test/',
       auth: _Auth(),
       client: MockClient((request) async {
-        paths.add(request.url.path);
+        expect(request.method, 'GET');
+        expect(request.url.path, '/pet/gems');
         expect(request.headers['authorization'], 'Bearer old');
-        if (request.url.path == '/pet/gems') {
-          return _json({
-            'balance': 35,
-            'equippedOutfit': 'hat',
-            'ownedOutfits': ['hat'],
-          }, 200);
-        }
         return _json({
-          'costumes': [
-            {
-              'id': 'hat',
-              'name': 'Hat',
-              'price': 20,
-              'assetReference': 'hat.png',
-              'owned': true,
-            },
-          ],
+          'balance': 35,
+          'equippedOutfit': 'hat',
+          'ownedOutfits': ['hat'],
         }, 200);
       }),
     );
     expect((await gateway.getGems()).balance, 35);
-    expect((await gateway.getCostumes()).single.owned, isTrue);
-    expect(paths, ['/pet/gems', '/pet/costumes']);
+  });
+
+  test('launch posts the used fields and retries a 401 once', () async {
+    final auth = _Auth();
+    final gateway = HttpPetGemsGateway(
+      baseUrl: 'https://api.test/',
+      auth: auth,
+      client: MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/graphql/pet-screen');
+        expect(request.headers['content-type'], startsWith('application/json'));
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body.keys, ['query']);
+        final query = (body['query'] as String).trim().replaceAll(
+          RegExp(r'\s+'),
+          ' ',
+        );
+        expect(
+          query,
+          'mutation { openPetScreen { dailyLoginEarned nextResetAt '
+          'wallet { balance } wardrobe { itemId } '
+          'catalog { items { itemId name category rarity imageUrl } } } }',
+        );
+        if (request.headers['authorization'] == 'Bearer old') {
+          return _json({}, 401);
+        }
+        expect(request.headers['authorization'], 'Bearer fresh');
+        return _json({
+          'data': {
+            'openPetScreen': {
+              'dailyLoginEarned': 0,
+              'nextResetAt': '2026-11-02T08:00:00Z',
+              'wallet': {'balance': 35},
+              'wardrobe': [
+                {'itemId': 'remote_hat'},
+              ],
+              'catalog': {
+                'items': [
+                  {
+                    'itemId': 'remote_hat',
+                    'name': 'Remote Hat',
+                    'category': 'hats',
+                    'rarity': 'rare',
+                    'imageUrl': 'https://art.example/hat.png',
+                  },
+                ],
+              },
+            },
+          },
+        }, 200);
+      }),
+    );
+    final data = await gateway.openPetScreen('user');
+    expect(data.isComplete, isTrue);
+    expect(data.balance, 35);
+    expect(data.nextResetAt, DateTime.utc(2026, 11, 2, 8));
+    expect(
+      data.catalog!.findItem(data.equippedIds!.single)!.imageUrl,
+      'https://art.example/hat.png',
+    );
+    expect(auth.refreshes, [false, true]);
+  });
+
+  test('launch reads partial GraphQL data without calling REST', () async {
+    final auth = _Auth();
+    final gateway = HttpPetGemsGateway(
+      baseUrl: 'https://api.test',
+      auth: auth,
+      client: MockClient((request) async {
+        expect(request.url.path, '/graphql/pet-screen');
+        return _json({
+          'data': {
+            'openPetScreen': {
+              'dailyLoginEarned': null,
+              'nextResetAt': '2026-11-02T08:00:00Z',
+              'wallet': {'balance': 35},
+              'wardrobe': [],
+              'catalog': null,
+            },
+          },
+          'errors': [
+            {'message': 'Catalog unavailable'},
+          ],
+        }, 200);
+      }),
+    );
+    final data = await gateway.openPetScreen('user');
+    expect(data.isComplete, isFalse);
+    expect(data.balance, 35);
+    expect(data.equippedIds, isEmpty);
+    expect(data.catalog, isNull);
+    expect(auth.refreshes, [false]);
+  });
+
+  test('launch stops after the second 401', () async {
+    final auth = _Auth();
+    final gateway = HttpPetGemsGateway(
+      baseUrl: 'https://api.test',
+      auth: auth,
+      client: MockClient((request) async {
+        expect(request.url.path, '/graphql/pet-screen');
+        return _json({}, 401);
+      }),
+    );
+    await expectLater(
+      gateway.openPetScreen('user'),
+      throwsA(
+        isA<PetGemsException>().having(
+          (error) => error.statusCode,
+          'status',
+          401,
+        ),
+      ),
+    );
+    expect(auth.refreshes, [false, true]);
   });
 
   test('buy reports the backend shortfall without changing it', () async {
@@ -132,24 +232,6 @@ void main() {
         isA<PetGemsException>().having((e) => e.statusCode, 'status', 401),
       ),
     );
-  });
-
-  test('retries a stale token once for the daily login reward', () async {
-    final auth = _Auth();
-    final gateway = HttpPetGemsGateway(
-      baseUrl: 'https://api.test',
-      auth: auth,
-      client: MockClient((request) async {
-        expect(request.url.path, '/pet/rewards/daily-login');
-        return request.headers['authorization'] == 'Bearer old'
-            ? _json({
-                'error': {'message': 'Expired'},
-              }, 401)
-            : _json({'balance': 5, 'earned': 5}, 200);
-      }),
-    );
-    expect(await gateway.claimDailyLogin(), 5);
-    expect(auth.refreshes, [false, true]);
   });
 
   test(
