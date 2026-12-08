@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 import 'package:navipet/data/navi_map_controller.dart';
 import 'package:navipet/data/navigation_models.dart';
 
@@ -81,15 +83,33 @@ void main() {
     expect(marker.textField, isNull);
   });
 
-  test('destination has a visible pin at its exact coordinate', () {
-    const destination = NavigationCoordinate(
-      latitude: 33.79,
-      longitude: -118.10,
-    );
-    final pin = destinationPinOptions(destination);
+  const pinAt = NavigationCoordinate(latitude: 33.79, longitude: -118.10);
 
-    expect(pin.geometry.coordinates.lat, destination.latitude);
-    expect(pin.geometry.coordinates.lng, destination.longitude);
+  test('destination pin art stands on its exact coordinate at 52pt', () {
+    final art = File(destinationPinAsset).readAsBytesSync();
+    final pixels = ByteData.sublistView(art).getUint32(16); // PNG IHDR width
+
+    for (final ratio in [2.0, 3.0]) {
+      final pin = destinationPinOptions(
+        pinAt,
+        pinImage: art,
+        pixelRatio: ratio,
+      );
+
+      expect(pin.geometry.coordinates.lat, pinAt.latitude);
+      expect(pin.geometry.coordinates.lng, pinAt.longitude);
+      expect(pin.image, art);
+      expect(pin.iconAnchor, IconAnchor.BOTTOM);
+      expect(pin.textField, isNull);
+      // The platform shows an image at pixels / screen scale points.
+      expect(pixels * pin.iconSize! / ratio, closeTo(52, 0.01));
+    }
+  });
+
+  test('destination falls back to the glyph without its art', () {
+    final pin = destinationPinOptions(pinAt);
+
+    expect(pin.geometry.coordinates.lat, pinAt.latitude);
     expect(pin.textField, '◆');
     expect(pin.textSize, greaterThan(30));
   });

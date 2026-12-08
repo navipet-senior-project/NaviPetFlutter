@@ -173,6 +173,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       ),
     );
     await markers.setTextAllowOverlap(true);
+    await markers.setIconAllowOverlap(true);
     final arrowMarkers = await mapboxMap.annotations
         .createPointAnnotationManager();
     await arrowMarkers.setTextRotationAlignment(TextRotationAlignment.MAP);

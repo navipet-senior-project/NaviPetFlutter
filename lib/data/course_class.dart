@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 import 'navigation_models.dart';
 
 /// Formats a database time (`HH:MM` or `HH:MM:SS`) as `10:00 AM`; with
@@ -111,6 +113,7 @@ class CourseClassInput {
     required this.latitude,
     required this.longitude,
     this.isOnline = false,
+    this.color,
   });
 
   final String? id;
@@ -124,6 +127,9 @@ class CourseClassInput {
   final double latitude;
   final double longitude;
   final bool isOnline;
+
+  /// Kept on this device only: the backend has no color column.
+  final Color? color;
 
   Map<String, dynamic> toJson(String userId) => {
     'user_id': userId,

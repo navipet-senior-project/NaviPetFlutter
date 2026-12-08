@@ -115,6 +115,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
             ScheduleCalendar(
               parentScrollController: _pageController,
               classes: state.classes,
+              colors: state.classColors,
               selectedDate: _selectedDate,
               view: _view,
               onSelectDate: (date) => setState(() => _selectedDate = date),
