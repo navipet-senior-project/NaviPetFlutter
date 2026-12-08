@@ -601,7 +601,12 @@ class AppState extends ChangeNotifier {
             .single();
         id = row['id'].toString();
       } else {
-        await client.from('classes').update(values).eq('id', id);
+        await client
+            .from('classes')
+            .update(values)
+            .eq('id', id)
+            .select('id')
+            .single();
       }
       await _writeClassColor(id, input.color);
       await refreshClasses();
