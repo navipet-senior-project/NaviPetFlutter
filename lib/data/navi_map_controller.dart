@@ -1,3 +1,5 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/material.dart' show Colors;
 import 'package:flutter/services.dart' show Uint8List, rootBundle;
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
@@ -42,18 +44,35 @@ PointAnnotationOptions userArrowOptions(
         textHaloWidth: 5,
       );
 
+/// 156px tall: the 52pt destination pin at 3x. The fin tip is at the bottom.
+const destinationPinAsset = 'assets/images/destination-pin.png';
+
+/// The platform shows marker images at pixels / screen scale, so the scale
+/// follows [pixelRatio] to keep the pin 52pt on every screen.
 PointAnnotationOptions destinationPinOptions(
-  NavigationCoordinate destination,
-) => PointAnnotationOptions(
-  geometry: Point(
+  NavigationCoordinate destination, {
+  Uint8List? pinImage,
+  double pixelRatio = 3,
+}) {
+  final geometry = Point(
     coordinates: Position(destination.longitude, destination.latitude),
-  ),
-  textField: '◆',
-  textSize: 42,
-  textColor: AppColors.amber.toARGB32(),
-  textHaloColor: AppColors.navy.toARGB32(),
-  textHaloWidth: 4,
-);
+  );
+  return pinImage != null
+      ? PointAnnotationOptions(
+          geometry: geometry,
+          image: pinImage,
+          iconSize: pixelRatio / 3,
+          iconAnchor: IconAnchor.BOTTOM,
+        )
+      : PointAnnotationOptions(
+          geometry: geometry,
+          textField: '◆',
+          textSize: 42,
+          textColor: AppColors.amber.toARGB32(),
+          textHaloColor: AppColors.navy.toARGB32(),
+          textHaloWidth: 4,
+        );
+}
 
 /// Builds a complete camera configuration for a route, replacing any padding
 /// left behind by the place sheet before Mapbox calculates the fit.
@@ -121,6 +140,8 @@ class MapboxNaviMapController implements NaviMapController {
   final BuildingHighlight _highlight;
   Uint8List? _sharkImage;
   bool _sharkLoadTried = false;
+  Uint8List? _pinImage;
+  bool _pinLoadTried = false;
 
   Future<void> restoreStyle() => _highlight.restore();
   bool _guidanceActive = false;
@@ -293,12 +314,30 @@ class MapboxNaviMapController implements NaviMapController {
 
   Future<void> _showDestination(NaviDestination destination) async {
     await _highlight.show(destination.footprint);
-    await _markers.create(destinationPinOptions(destination.coordinate));
+    if (!_pinLoadTried) {
+      _pinLoadTried = true;
+      try {
+        final data = await rootBundle.load(destinationPinAsset);
+        _pinImage = data.buffer.asUint8List();
+      } on Object {
+        // No art (or no asset bundle): keep the glyph.
+      }
+    }
+    await _markers.create(
+      destinationPinOptions(
+        destination.coordinate,
+        pinImage: _pinImage,
+        pixelRatio:
+            PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 3,
+      ),
+    );
     await _markers.create(
       _marker(
         destination.coordinate,
         'Destination: ${destination.name}',
-        textOffset: [0, -3.2],
+        // Bottom-anchored 57pt up: wrapped names grow away from the pin.
+        textOffset: [0, -4.4],
+        textAnchor: TextAnchor.BOTTOM,
       ),
     );
   }
@@ -349,10 +388,12 @@ class MapboxNaviMapController implements NaviMapController {
     NavigationCoordinate at,
     String label, {
     List<double> textOffset = const [0, -1.8],
+    TextAnchor? textAnchor,
   }) => PointAnnotationOptions(
     geometry: _point(at),
     textField: label,
     textOffset: textOffset,
+    textAnchor: textAnchor,
     textColor: AppColors.navy.toARGB32(),
     textHaloColor: Colors.white.toARGB32(),
     textHaloWidth: 2,

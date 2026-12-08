@@ -20,6 +20,7 @@ class ScheduleCalendar extends StatefulWidget {
     required this.selectedDate,
     required this.onSelectDate,
     required this.onTapClass,
+    this.colors = const {},
     this.view = CalendarView.week,
     this.scrollToNowRequest = 0,
     this.today,
@@ -31,6 +32,9 @@ class ScheduleCalendar extends StatefulWidget {
   final ValueChanged<DateTime> onSelectDate;
   final ValueChanged<CourseClass> onTapClass;
   final CalendarView view;
+
+  /// Colors the user chose, by class id.
+  final Map<String, Color> colors;
 
   /// Bump to scroll the grid back to the current time (the Today button).
   final int scrollToNowRequest;
@@ -404,6 +408,15 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
       '${course.courseCode}, ${course.courseName}, ${course.timeRangeLabel}'
       '${course.isOnline ? ', online' : ''}';
 
+  /// A chosen color fills the whole card, so its left stripe blends in.
+  ({Color fill, Color accent}) _colorsFor(CourseClass course) {
+    final chosen = widget.colors[course.id];
+    if (chosen != null) return (fill: chosen, accent: chosen);
+    return course.isOnline
+        ? (fill: NaviColors.swatchBlue, accent: NaviColors.sharkBlue)
+        : (fill: NaviColors.swatchSun, accent: NaviColors.gold);
+  }
+
   Widget _block(
     CourseClass course,
     int weekday, {
@@ -423,7 +436,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
       _minBlockHeight,
       gridHeight - top,
     );
-    final accent = course.isOnline ? NaviColors.sharkBlue : NaviColors.gold;
+    final (:fill, :accent) = _colorsFor(course);
     return Positioned(
       key: ValueKey('class-${course.id}-$weekday'),
       left: left + 2,
@@ -435,7 +448,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
         label: _semanticLabel(course),
         excludeSemantics: true,
         child: Material(
-          color: course.isOnline ? NaviColors.swatchBlue : NaviColors.swatchSun,
+          color: fill,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
             side: const BorderSide(color: NaviColors.ink, width: 2),
@@ -630,7 +643,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
       label: _semanticLabel(course),
       excludeSemantics: true,
       child: Material(
-        color: course.isOnline ? NaviColors.swatchBlue : NaviColors.swatchSun,
+        color: _colorsFor(course).fill,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: const BorderSide(color: NaviColors.ink, width: 2.5),
@@ -643,12 +656,7 @@ class _ScheduleCalendarState extends State<ScheduleCalendar> {
           child: Container(
             decoration: BoxDecoration(
               border: Border(
-                left: BorderSide(
-                  color: course.isOnline
-                      ? NaviColors.sharkBlue
-                      : NaviColors.gold,
-                  width: 4,
-                ),
+                left: BorderSide(color: _colorsFor(course).accent, width: 4),
               ),
             ),
             padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),

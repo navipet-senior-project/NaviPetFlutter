@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth_token_provider.dart';
@@ -103,6 +105,7 @@ class AppState extends ChangeNotifier {
   bool _busy = false;
   String? _errorMessage;
   List<CourseClass> _classes = const [];
+  Map<String, Color> _classColors = const {};
   Set<String> _completionKeys = const {};
   Map<String, int> _completionCounts = const {};
   int _points = 0;
@@ -140,6 +143,9 @@ class AppState extends ChangeNotifier {
   UserAccount? get activeUser => _activeUser;
   List<CourseClass> get classes => List.unmodifiable(_classes);
   bool get classesBusy => _classesBusy;
+
+  /// Colors chosen on this device, by class id.
+  Map<String, Color> get classColors => Map.unmodifiable(_classColors);
 
   /// Why the last [refreshClasses] failed; null once one succeeds.
   String? get classesError => _classesError;
@@ -449,8 +455,10 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       final classes = await _fetchClasses(client, user.id);
+      final colors = await _readClassColors(classes);
       if (!canCommit()) return;
       _classes = classes;
+      _classColors = colors;
       // Task completions only live in Supabase, whichever source served the
       // classes, so they must load on both paths.
       final completionRows = await client
@@ -533,6 +541,32 @@ class AppState extends ChangeNotifier {
         .toList();
   }
 
+  static String _classColorKey(String classId) => 'class_color_$classId';
+
+  Future<Map<String, Color>> _readClassColors(List<CourseClass> classes) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      return {
+        for (final course in classes)
+          if (preferences.getInt(_classColorKey(course.id)) case final value?)
+            course.id: Color(value),
+      };
+    } catch (_) {
+      // Colors are cosmetic; classes must still load without them.
+      return const {};
+    }
+  }
+
+  Future<void> _writeClassColor(String classId, Color? color) async {
+    if (color == null) return;
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setInt(_classColorKey(classId), color.toARGB32());
+    } catch (_) {
+      // The class itself is already saved.
+    }
+  }
+
   Future<void> saveClass(CourseClassInput input) async {
     final client = _requireClient();
     final user = client.auth.currentUser;
@@ -543,24 +577,33 @@ class AppState extends ChangeNotifier {
       final gateway = _classesGateway;
       final token = client.auth.currentSession?.accessToken;
       if (gateway != null && token != null && token.isNotEmpty) {
-        if (input.id == null) {
-          await gateway.createClass(accessToken: token, input: input);
+        var id = input.id;
+        if (id == null) {
+          id = (await gateway.createClass(accessToken: token, input: input)).id;
         } else {
           await gateway.updateClass(
             accessToken: token,
-            classId: input.id!,
+            classId: id,
             input: input,
           );
         }
+        await _writeClassColor(id, input.color);
         await refreshClasses();
         return;
       }
       final values = input.toJson(user.id);
-      if (input.id == null) {
-        await client.from('classes').insert(values);
+      var id = input.id;
+      if (id == null) {
+        final row = await client
+            .from('classes')
+            .insert(values)
+            .select('id')
+            .single();
+        id = row['id'].toString();
       } else {
-        await client.from('classes').update(values).eq('id', input.id!);
+        await client.from('classes').update(values).eq('id', id);
       }
+      await _writeClassColor(id, input.color);
       await refreshClasses();
     } finally {
       _classesBusy = false;

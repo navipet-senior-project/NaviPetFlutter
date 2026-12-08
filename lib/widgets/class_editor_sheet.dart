@@ -48,9 +48,19 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
   late TimeOfDay _time;
   late TimeOfDay _endTime;
   late bool _isOnline;
+
+  /// Saved or tapped color; null leaves an existing class uncolored.
+  Color? _color;
   bool _saving = false;
 
   static const _dayNames = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  static const _swatches = [
+    (NaviColors.swatchBlue, 'Blue'),
+    (NaviColors.swatchCoral, 'Coral'),
+    (NaviColors.swatchMint, 'Mint'),
+    (NaviColors.swatchSun, 'Sun'),
+    (NaviColors.swatchLilac, 'Lilac'),
+  ];
 
   @override
   void initState() {
@@ -73,6 +83,9 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
             minute: int.parse(endParts[1]),
           );
     _isOnline = course?.isOnline ?? false;
+    _color = course == null
+        ? NaviColors.swatchBlue
+        : context.read<AppState>().classColors[course.id];
     if (_isOnline) {
       _building.clear();
       _room.clear();
@@ -166,6 +179,7 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
           latitude: coordinate.latitude,
           longitude: coordinate.longitude,
           isOnline: _isOnline,
+          color: _color,
         ),
       );
       if (mounted) Navigator.of(context).pop();
@@ -331,6 +345,22 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
                 ),
               ),
               const SizedBox(height: 8),
+              Text(
+                'Color',
+                style: NaviText.display(15, weight: FontWeight.w600),
+              ),
+              Padding(
+                // Room for the selection ring, which the scroll view would clip.
+                padding: const EdgeInsets.all(6),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final (color, name) in _swatches) _swatch(color, name),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
               if (widget.course != null) ...[
                 StickerButton.secondary(
                   label: 'Delete class',
@@ -390,6 +420,42 @@ class _ClassEditorSheetState extends State<ClassEditorSheet> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Widget _swatch(Color color, String name) {
+    // Without a color, preselect what the calendar shows today.
+    final selected =
+        color ==
+        (_color ?? (_isOnline ? NaviColors.swatchBlue : NaviColors.swatchSun));
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: name,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () => setState(() => _color = color),
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(color: NaviColors.ink, width: 3),
+            boxShadow: selected
+                ? const [
+                    BoxShadow(color: NaviColors.ink, spreadRadius: 6),
+                    BoxShadow(color: NaviColors.shallows, spreadRadius: 3),
+                  ]
+                : const [
+                    BoxShadow(color: NaviColors.ink, offset: Offset(0, 3)),
+                  ],
+          ),
+          child: selected
+              ? const Icon(Icons.check, color: NaviColors.ink)
+              : null,
+        ),
+      ),
+    );
   }
 
   int _toMinutes(TimeOfDay value) => value.hour * 60 + value.minute;
