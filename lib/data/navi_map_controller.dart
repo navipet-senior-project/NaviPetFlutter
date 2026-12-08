@@ -44,7 +44,7 @@ PointAnnotationOptions userArrowOptions(
         textHaloWidth: 5,
       );
 
-/// 156px square: the 52pt destination pin at 3x.
+/// 156px tall: the 52pt destination pin at 3x. The fin tip is at the bottom.
 const destinationPinAsset = 'assets/images/destination-pin.png';
 
 /// The platform shows marker images at pixels / screen scale, so the scale

@@ -87,7 +87,7 @@ void main() {
 
   test('destination pin art stands on its exact coordinate at 52pt', () {
     final art = File(destinationPinAsset).readAsBytesSync();
-    final pixels = ByteData.sublistView(art).getUint32(16); // PNG IHDR width
+    final pixels = ByteData.sublistView(art).getUint32(20); // PNG IHDR height
 
     for (final ratio in [2.0, 3.0]) {
       final pin = destinationPinOptions(
