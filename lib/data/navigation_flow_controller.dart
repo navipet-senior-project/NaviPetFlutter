@@ -147,6 +147,7 @@ class NavigationFlowController extends ChangeNotifier {
   // route right after backing out of a drawn one — could have its result
   // silently overwritten when the slower, now-stale call finally lands.
   Future<void> _mapWork = Future<void>.value();
+  ({Future<void> queueTail, void Function() supersede})? _queuedLiveGuidance;
 
   NavigationFlowState get state => _state;
 
@@ -1014,16 +1015,39 @@ class NavigationFlowController extends ChangeNotifier {
       _lastRerouteAt = now;
       unawaited(_rerouteFrom(coordinate, generation));
     }
-    await _queueMap(
+
+    // Only replace a live draw directly ahead of this one. Replay, reroutes,
+    // and other map operations advance the queue tail and keep their order.
+    final previousDraw = _queuedLiveGuidance;
+    if (previousDraw != null && identical(previousDraw.queueTail, _mapWork)) {
+      previousDraw.supersede();
+    }
+    var superseded = false;
+    late final Future<void> queueTail;
+    final draw = _queueMap(
       () => _map.showGuidance(
         progress.remaining,
         position: coordinate,
         destination: current.destination,
         bearing: bearing,
       ),
-      stillCurrent: () =>
-          generation == _generation && _state is FlowActiveNavigation,
+      stillCurrent: () {
+        if (identical(_queuedLiveGuidance?.queueTail, queueTail)) {
+          _queuedLiveGuidance = null;
+        }
+        return !superseded &&
+            generation == _generation &&
+            _state is FlowActiveNavigation;
+      },
     );
+    queueTail = _mapWork;
+    _queuedLiveGuidance = (
+      queueTail: queueTail,
+      supersede: () {
+        superseded = true;
+      },
+    );
+    await draw;
   }
 
   /// Builds the next active-guidance state, keeping the approach state once

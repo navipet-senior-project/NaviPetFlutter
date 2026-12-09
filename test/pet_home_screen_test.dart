@@ -195,10 +195,12 @@ Future<void> _pump(
   NavigationFlowController? flow,
   Size size = const Size(390, 844),
   double textScale = 1,
+  double devicePixelRatio = 1,
+  bool? disableAnimations,
   String? fontFamily,
 }) async {
-  tester.view.physicalSize = size;
-  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size * devicePixelRatio;
+  tester.view.devicePixelRatio = devicePixelRatio;
   addTearDown(tester.view.reset);
   final config = router ?? _router();
   addTearDown(config.dispose);
@@ -213,9 +215,10 @@ Future<void> _pump(
         theme: ThemeData(fontFamily: fontFamily),
         routerConfig: config,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+            disableAnimations: disableAnimations,
+          ),
           child: child!,
         ),
       ),
@@ -225,6 +228,67 @@ Future<void> _pump(
 }
 
 void main() {
+  testWidgets('Pet Home decodes both shark frames at device-pixel size', (
+    tester,
+  ) async {
+    final mascot = find.byKey(const ValueKey('pet-mascot'));
+    final frames = find.descendant(of: mascot, matching: find.byType(Image));
+    for (final (size, ratio, expectedWidth) in [
+      (const Size(390, 844), 3.0, 552),
+      (const Size(320, 568), 2.75, 413),
+      (const Size(390, 844), 6.0, 1080),
+    ]) {
+      await tester.runAsync(() async {
+        await _pump(
+          tester,
+          _FakeAppState(),
+          size: size,
+          devicePixelRatio: ratio,
+        );
+        for (final element in frames.evaluate()) {
+          await precacheImage((element.widget as Image).image, element);
+        }
+      });
+      await tester.pump();
+
+      final decoded = tester.widgetList<RawImage>(
+        find.descendant(of: mascot, matching: find.byType(RawImage)),
+      );
+      expect(decoded, hasLength(2));
+      expect(
+        decoded.map((raw) => (raw.image?.width, raw.image?.height)),
+        everyElement((expectedWidth, expectedWidth)),
+      );
+      expect(decoded.map((frame) => frame.fit), everyElement(BoxFit.contain));
+    }
+  });
+
+  testWidgets('Pet Home blinks only when animations are enabled', (
+    tester,
+  ) async {
+    final blink = find.descendant(
+      of: find.byKey(const ValueKey('pet-mascot')),
+      matching: find.byType(AnimatedOpacity),
+    );
+
+    for (final disableAnimations in [false, true]) {
+      await _pump(
+        tester,
+        _FakeAppState(),
+        disableAnimations: disableAnimations,
+      );
+      expect(tester.widget<AnimatedOpacity>(blink).opacity, 0);
+      await tester.pump(const Duration(seconds: 4));
+      expect(
+        tester.widget<AnimatedOpacity>(blink).opacity,
+        disableAnimations ? 0 : 1,
+      );
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(tester.widget<AnimatedOpacity>(blink).opacity, 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('Pet Home shows the shark, progress, gems, class and Guide', (
     tester,
   ) async {

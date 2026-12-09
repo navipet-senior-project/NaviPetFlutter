@@ -10,6 +10,7 @@ import 'package:navipet/screens/forgot_password_screen.dart';
 import 'package:navipet/screens/reset_password_screen.dart';
 import 'package:navipet/screens/sign_in_screen.dart';
 import 'package:navipet/screens/verify_email_screen.dart';
+import 'package:navipet/widgets/auth_widgets.dart';
 
 class _FakeAuthGateway implements RegistrationGateway {
   RegistrationException? signInError;
@@ -178,6 +179,48 @@ Future<void> _enterOtp(WidgetTester tester, String code) async {
 }
 
 void main() {
+  testWidgets('AuthShark decodes to the sticker size in device pixels', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    final sharks = find.byType(AuthShark);
+    final images = find.descendant(of: sharks, matching: find.byType(Image));
+    for (final (ratio, expectedWidths) in [
+      (1.0, [72, 88]),
+      (2.6, [188, 229]),
+      (3.0, [216, 264]),
+      (15.0, [1080, 1080]),
+    ]) {
+      tester.view.devicePixelRatio = ratio;
+      tester.view.physicalSize = const Size(200, 120) * ratio;
+      await tester.runAsync(() async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [AuthShark(), AuthShark(size: 88)],
+              ),
+            ),
+          ),
+        );
+        for (final element in images.evaluate()) {
+          await precacheImage((element.widget as Image).image, element);
+        }
+      });
+      await tester.pump();
+
+      final decoded = tester.widgetList<RawImage>(
+        find.descendant(of: sharks, matching: find.byType(RawImage)),
+      );
+      expect(
+        decoded.map((raw) => (raw.image?.width, raw.image?.height)),
+        expectedWidths.map((width) => (width, width)),
+      );
+      expect(decoded.map((image) => image.fit), everyElement(BoxFit.contain));
+    }
+  });
+
   group('Sign In flow', () {
     testWidgets('valid credentials navigate to Home', (tester) async {
       final gateway = _FakeAuthGateway();
