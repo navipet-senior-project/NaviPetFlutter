@@ -762,19 +762,32 @@ class _BlinkingPetState extends State<_BlinkingPet> {
   @override
   Widget build(BuildContext context) {
     final closed = _closed && !MediaQuery.disableAnimationsOf(context);
-    const openFrame = AssetImage('assets/images/navipet-open.png');
-    const closedFrame = AssetImage('assets/images/navipet-blink.png');
+    final physicalSize =
+        (widget.height * MediaQuery.devicePixelRatioOf(context)).ceil();
+    final cacheWidth = physicalSize < 1080 ? physicalSize : null;
     const duration = Duration(milliseconds: 60);
     return SizedBox.square(
       dimension: widget.height,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const Image(image: openFrame, excludeFromSemantics: true),
+          Image.asset(
+            'assets/images/navipet-open.png',
+            cacheWidth: cacheWidth,
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
+            excludeFromSemantics: true,
+          ),
           AnimatedOpacity(
             opacity: closed ? 1 : 0,
             duration: duration,
-            child: const Image(image: closedFrame, excludeFromSemantics: true),
+            child: Image.asset(
+              'assets/images/navipet-blink.png',
+              cacheWidth: cacheWidth,
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+              excludeFromSemantics: true,
+            ),
           ),
         ],
       ),

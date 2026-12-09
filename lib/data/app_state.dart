@@ -555,9 +555,10 @@ class AppState extends ChangeNotifier {
   List<DailyClassTask> dailyTasks([DateTime? day]) {
     final date = day ?? DateTime.now();
     final scheduled = _classes.where((course) => course.occursOn(date.weekday));
-    final source = scheduled.isEmpty ? _classes.take(3) : scheduled;
+    final hasScheduledClasses = scheduled.isNotEmpty;
+    final source = hasScheduledClasses ? scheduled : _classes.take(3);
     return source.map((course) {
-      final kind = scheduled.isEmpty
+      final kind = !hasScheduledClasses
           ? 'prepare'
           : course.isOnline
           ? 'attend_online'

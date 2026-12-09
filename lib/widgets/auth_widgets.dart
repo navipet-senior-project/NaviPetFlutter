@@ -367,16 +367,25 @@ class AuthShark extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    margin: const EdgeInsets.only(bottom: 5),
-    padding: EdgeInsets.all(size * 0.1),
-    decoration: Sticker.box(color: NaviColors.gold, radius: size * 0.3),
-    child: Image.asset(
-      'assets/images/navipet-open.png',
-      fit: BoxFit.contain,
-      semanticLabel: 'NaviPet shark mascot',
-    ),
-  );
+  Widget build(BuildContext context) {
+    final pixelRatio =
+        MediaQuery.maybeDevicePixelRatioOf(context) ??
+        View.of(context).devicePixelRatio;
+    final physicalSize = size * pixelRatio;
+    final cacheWidth = physicalSize.isFinite ? physicalSize.ceil() : 0;
+    return Container(
+      width: size,
+      height: size,
+      margin: const EdgeInsets.only(bottom: 5),
+      padding: EdgeInsets.all(size * 0.1),
+      decoration: Sticker.box(color: NaviColors.gold, radius: size * 0.3),
+      child: Image.asset(
+        'assets/images/navipet-open.png',
+        cacheWidth: cacheWidth > 0 && cacheWidth < 1080 ? cacheWidth : null,
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
+        semanticLabel: 'NaviPet shark mascot',
+      ),
+    );
+  }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:navipet/data/navigation_flow_controller.dart';
 import 'package:navipet/data/navigation_flow_state.dart';
@@ -16,6 +18,42 @@ const farMiddle = NavigationCoordinate(
   latitude: 33.78406,
   longitude: -118.1148,
 );
+const beforeFarMiddle = NavigationCoordinate(
+  latitude: 33.78442,
+  longitude: -118.1149,
+);
+
+class _SlowGuidanceMap extends harness.RecordingMap {
+  final _started = Completer<void>();
+  final _release = Completer<void>();
+  final bearings = <double?>[];
+  bool holdNextDraw = false;
+
+  Future<void> get drawStarted => _started.future;
+
+  void releaseDraw() => _release.complete();
+
+  @override
+  Future<void> showGuidance(
+    List<NavigationCoordinate> remaining, {
+    required NavigationCoordinate position,
+    required NaviDestination destination,
+    double? bearing,
+  }) async {
+    bearings.add(bearing);
+    await super.showGuidance(
+      remaining,
+      position: position,
+      destination: destination,
+      bearing: bearing,
+    );
+    if (holdNextDraw) {
+      holdNextDraw = false;
+      _started.complete();
+      await _release.future;
+    }
+  }
+}
 
 NavigationRoute route() => const NavigationRoute(
   coordinates: [start, middle, end],
@@ -121,6 +159,87 @@ void main() {
       );
     },
   );
+
+  test('a slow map skips stale queued live guidance draws', () async {
+    final map = _SlowGuidanceMap();
+    final controller = await startGuidance(
+      gateway: harness.FakeRouteGateway()..result = farRoute(),
+      map: map,
+    );
+    map.guidancePositions.clear();
+    map.holdNextDraw = true;
+
+    final first = controller.onLiveLocation(farStart, accuracyMeters: 5);
+    await map.drawStarted;
+    final stale = controller.onLiveLocation(beforeFarMiddle, accuracyMeters: 5);
+    var latestCompleted = false;
+    final latest = controller
+        .onLiveLocation(farMiddle, accuracyMeters: 5, bearing: 37)
+        .whenComplete(() => latestCompleted = true);
+
+    await Future<void>.delayed(Duration.zero);
+    final active = controller.state as FlowActiveNavigation;
+    expect(active.position, farMiddle);
+    expect(map.guidancePositions, [farStart]);
+    expect(latestCompleted, isFalse);
+    map.releaseDraw();
+    await Future.wait([first, stale, latest]);
+
+    expect(map.guidancePositions, [farStart, farMiddle]);
+    expect(map.guidanceRoutes.last, active.remainingGeometry);
+    expect(map.bearings.last, 37);
+  });
+
+  test('style replay runs in order between live guidance draws', () async {
+    final map = _SlowGuidanceMap();
+    final controller = await startGuidance(
+      gateway: harness.FakeRouteGateway()..result = farRoute(),
+      map: map,
+    );
+    map.bearings.clear();
+    map.holdNextDraw = true;
+
+    final first = controller.onLiveLocation(farStart, accuracyMeters: 5);
+    await map.drawStarted;
+    final beforeReplay = controller.onLiveLocation(
+      beforeFarMiddle,
+      accuracyMeters: 5,
+      bearing: 25,
+    );
+    final replay = controller.attachMap(map);
+    final afterReplay = controller.onLiveLocation(
+      farMiddle,
+      accuracyMeters: 5,
+      bearing: 37,
+    );
+    map.releaseDraw();
+    await Future.wait([first, beforeReplay, replay, afterReplay]);
+
+    expect(map.bearings, [null, 25, null, 37]);
+  });
+
+  test('ending guidance skips queued fixes and clears the slow map', () async {
+    final map = _SlowGuidanceMap();
+    final controller = await startGuidance(
+      gateway: harness.FakeRouteGateway()..result = farRoute(),
+      map: map,
+    );
+    map.calls.clear();
+    map.guidancePositions.clear();
+    map.holdNextDraw = true;
+
+    final first = controller.onLiveLocation(farStart, accuracyMeters: 5);
+    await map.drawStarted;
+    final stale = controller.onLiveLocation(beforeFarMiddle, accuracyMeters: 5);
+    final latest = controller.onLiveLocation(farMiddle, accuracyMeters: 5);
+    final end = controller.endRoute();
+    map.releaseDraw();
+    await Future.wait([first, stale, latest, end]);
+
+    expect(controller.state, isA<FlowIdle>());
+    expect(map.guidancePositions, [farStart]);
+    expect(map.calls.last, 'clear');
+  });
 
   test('two off-route fixes reroute from the live position', () async {
     final gateway = harness.FakeRouteGateway()..result = route();

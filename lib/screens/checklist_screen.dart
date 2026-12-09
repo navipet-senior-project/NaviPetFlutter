@@ -65,6 +65,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final classes = state.classes;
     final tasks = state.dailyTasks(_selectedDate);
     if (!_focusDailyTasksRequested && widget.focusDailyTasks) {
       _focusDailyTasksRequested = true;
@@ -114,7 +115,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
             const SizedBox(height: AppSpacing.md),
             ScheduleCalendar(
               parentScrollController: _pageController,
-              classes: state.classes,
+              classes: classes,
               colors: state.classColors,
               selectedDate: _selectedDate,
               view: _view,
@@ -124,12 +125,12 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
             const SizedBox(height: AppSpacing.xl),
             _sectionTitle(
               'Class achievements',
-              '${state.classes.length} ${state.classes.length == 1 ? 'class' : 'classes'}',
+              '${classes.length} ${classes.length == 1 ? 'class' : 'classes'}',
             ),
             const SizedBox(height: AppSpacing.md),
-            if (state.classesBusy && state.classes.isEmpty)
+            if (state.classesBusy && classes.isEmpty)
               const Center(child: CircularProgressIndicator())
-            else if (state.classes.isEmpty)
+            else if (classes.isEmpty)
               _emptyClasses(context)
             else
               GridView.builder(
@@ -141,12 +142,15 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                   crossAxisSpacing: AppSpacing.md,
                   mainAxisExtent: 140,
                 ),
-                itemCount: state.classes.length,
-                itemBuilder: (_, index) => _achievementCard(
-                  context,
-                  state.classes[index],
-                  state.completionCountFor(state.classes[index].id),
-                ),
+                itemCount: classes.length,
+                itemBuilder: (_, index) {
+                  final course = classes[index];
+                  return _achievementCard(
+                    context,
+                    course,
+                    state.completionCountFor(course.id),
+                  );
+                },
               ),
             const SizedBox(height: AppSpacing.xl),
             Container(
@@ -172,7 +176,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _addClassBar(context, state),
+          _addClassBar(context, classes),
           const NaviBottomNav(active: NaviTab.menu),
         ],
       ),
@@ -213,8 +217,8 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     ],
   );
 
-  Widget _addClassBar(BuildContext context, AppState state) {
-    final today = state.classes
+  Widget _addClassBar(BuildContext context, List<CourseClass> classes) {
+    final today = classes
         .where((course) => course.occursOn(DateTime.now().weekday))
         .length;
     return Container(
