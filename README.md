@@ -1,5 +1,13 @@
 # NaviPet Flutter
 
+<p align="center">
+  <a href="docs/media/navipet-readme.mp4">
+    <img src="docs/media/navipet-readme.gif" alt="NaviPet demo: an AR shark guide leads the way down a VEC hallway to a classroom" width="800">
+  </a>
+  <br>
+  <sub>Click the preview to watch the full 36-second demo.</sub>
+</p>
+
 NaviPet is a campus companion for CSU Long Beach. The current functional slice
 includes:
 
